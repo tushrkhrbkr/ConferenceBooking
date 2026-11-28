@@ -1,5 +1,5 @@
 ﻿using ConferenceBooking.Services.FeedbackAPI.Models.Dto;
-using ConferenceBooking.Services.FeedbackAPI.Services.IService;
+using ConferenceBooking.Services.FeedbackAPI.Service.IService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,17 +18,12 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
             _service = service;
         }
 
-        // -------------------------------------------------
-        // APPLICATION ENDPOINTS
-        // -------------------------------------------------
-
         [HttpGet("applications")]
         public async Task<IActionResult> GetApplications(
             [FromQuery] bool includeInactive = false)
         {
             var result = await _service.GetApplicationsAsync(includeInactive);
-
-            return Ok(result);
+            return ProcessResult(result);
         }
 
         [HttpGet("applications/{feedbackApplicationId:int}")]
@@ -46,7 +41,6 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
             [FromBody] FeedbackApplicationUpsertDto request)
         {
             var result = await _service.CreateApplicationAsync(request);
-
             return ProcessResult(result);
         }
 
@@ -73,10 +67,6 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
 
             return ProcessResult(result);
         }
-
-        // -------------------------------------------------
-        // MODULE ENDPOINTS
-        // -------------------------------------------------
 
         [HttpGet("applications/{feedbackApplicationId:int}/modules")]
         public async Task<IActionResult> GetModules(
@@ -126,12 +116,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
             return ProcessResult(result);
         }
 
-        // -------------------------------------------------
-        // COMMON RESPONSE HANDLING
-        // -------------------------------------------------
-
-        private IActionResult ProcessResult<T>(
-            FeedbackServiceResult<T> result)
+        private IActionResult ProcessResult(ResponseDto result)
         {
             if (result.IsSuccess)
                 return Ok(result);
@@ -143,7 +128,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
                 return NotFound(result);
             }
 
-            return BadRequest(result);
+            return StatusCode(result.StatusCode, result);
         }
     }
 }

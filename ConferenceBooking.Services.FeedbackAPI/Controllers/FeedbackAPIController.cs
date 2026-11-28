@@ -9,10 +9,10 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
     [Authorize(Policy = "FeedbackAdmin")]
     public class FeedbackAPIController : ControllerBase
     {
-    
         private readonly IFeedbackAPIService _service;
 
-        public FeedbackAPIController(IFeedbackAPIService service)
+        public FeedbackAPIController(
+            IFeedbackAPIService service)
         {
             _service = service;
         }
@@ -22,12 +22,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
         {
             var result = await _service.GetActiveUsersAsync();
 
-            if (!result.IsSuccess)
-            {
-                return BadRequest(result);
-            }
-
-            return Ok(result);
+            return StatusCode(result.StatusCode, result);
         }
     }
 }

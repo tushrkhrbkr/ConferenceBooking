@@ -4,6 +4,6 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service.IService
 {
     public interface IFeedbackAPIService
     {
-        Task<FeedbackServiceResult<List<UserProfileDto>>>GetActiveUsersAsync();
+        Task<ResponseDto> GetActiveUsersAsync();
     }
 }

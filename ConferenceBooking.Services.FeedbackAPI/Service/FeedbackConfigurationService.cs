@@ -12,6 +12,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
     {
         private readonly ApplicationDbContext _db;
         private readonly ICurrentUserService _currentUser;
+        private readonly ResponseDto response;
 
         public FeedbackConfigurationService(
             ApplicationDbContext db,
@@ -19,21 +20,22 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
         {
             _db = db;
             _currentUser = currentUser;
+            response = new ResponseDto();
         }
 
         private string? CurrentUserId => _currentUser.UserId;
 
         // APPLICATIONS
 
-        public async Task<FeedbackServiceResult<List<FeedbackApplicationDto>>>
-            GetApplicationsAsync(bool includeInactive = false)
+        public async Task<ResponseDto> GetApplicationsAsync(bool includeInactive = false)
         {
             var query = _db.FeedbackApplications.AsNoTracking();
 
             if (!includeInactive)
                 query = query.Where(x => x.IsActive);
-
-            var applications = await query
+            try
+            {
+                var applications = await query
                 .OrderBy(x => x.ApplicationName)
                 .Select(x => new FeedbackApplicationDto
                 {
@@ -47,11 +49,19 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
                 })
                 .ToListAsync();
 
-            return FeedbackServiceResult<List<FeedbackApplicationDto>>
-                .Success(applications);
+                response.Result = applications;
+            }
+            catch (Exception ex) { 
+                response.IsSuccess = false;
+                response.Message = $"An error occurred while retrieving applications: {ex.Message}";
+                response.StatusCode = 500;
+            }
+            
+
+            return response;
         }
 
-        public async Task<FeedbackServiceResult<FeedbackApplicationDto>>
+        public async Task<ResponseDto>
             GetApplicationAsync(int feedbackApplicationId)
         {
             var application = await _db.FeedbackApplications
@@ -70,41 +80,37 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
                 .FirstOrDefaultAsync();
 
             if (application == null)
-                return FeedbackServiceResult<FeedbackApplicationDto>
-                    .Failure("Feedback application not found.");
+                return ResponseDto.Failure("Feedback application not found.");
 
-            return FeedbackServiceResult<FeedbackApplicationDto>
-                .Success(application);
+            return ResponseDto.Success(application);
         }
 
-        public async Task<FeedbackServiceResult<FeedbackApplicationDto>>
+        public async Task<ResponseDto>
             CreateApplicationAsync(FeedbackApplicationUpsertDto request)
         {
             if (string.IsNullOrWhiteSpace(CurrentUserId))
-                return FeedbackServiceResult<FeedbackApplicationDto>
+                return ResponseDto
                     .Failure("Authenticated user could not be identified.");
 
             if (string.IsNullOrWhiteSpace(request.ApplicationCode) ||
                 string.IsNullOrWhiteSpace(request.ApplicationName))
-                return FeedbackServiceResult<FeedbackApplicationDto>
-                    .Failure("Application code and name are required.");
+                return ResponseDto.Failure("Application code and name are required.");
 
             var code = request.ApplicationCode.Trim();
             var name = request.ApplicationName.Trim();
 
             if (code.Length > 30 || name.Length > 150)
-                return FeedbackServiceResult<FeedbackApplicationDto>
-                    .Failure("Application code or name exceeds the permitted length.");
+                return ResponseDto.Failure("Application code or name exceeds the permitted length.");
 
             if (request.Description?.Length > 1000)
-                return FeedbackServiceResult<FeedbackApplicationDto>
-                    .Failure("Description cannot exceed 1000 characters.");
+                return ResponseDto.Failure("Description cannot exceed 1000 characters.");
+                    
 
             var duplicate = await _db.FeedbackApplications
                 .AnyAsync(x => x.ApplicationCode == code);
 
             if (duplicate)
-                return FeedbackServiceResult<FeedbackApplicationDto>
+                return ResponseDto
                     .Failure("An application with this code already exists.");
 
             var application = new FeedbackApplication
@@ -120,42 +126,37 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
             _db.FeedbackApplications.Add(application);
             await _db.SaveChangesAsync();
 
-            return FeedbackServiceResult<FeedbackApplicationDto>
-                .Success(MapApplication(application),
-                    "Feedback application created successfully.");
+            return ResponseDto.Success(MapApplication(application),
+                "Feedback application created successfully.");
         }
 
-        public async Task<FeedbackServiceResult<FeedbackApplicationDto>>
+        public async Task<ResponseDto>
             UpdateApplicationAsync(
                 int feedbackApplicationId,
                 FeedbackApplicationUpsertDto request)
         {
             if (string.IsNullOrWhiteSpace(CurrentUserId))
-                return FeedbackServiceResult<FeedbackApplicationDto>
-                    .Failure("Authenticated user could not be identified.");
+                return ResponseDto.Failure("Authenticated user could not be identified.");
 
             if (string.IsNullOrWhiteSpace(request.ApplicationCode) ||
                 string.IsNullOrWhiteSpace(request.ApplicationName))
-                return FeedbackServiceResult<FeedbackApplicationDto>
-                    .Failure("Application code and name are required.");
+                return ResponseDto.Failure("Application code and name are required.");
 
             var code = request.ApplicationCode.Trim();
             var name = request.ApplicationName.Trim();
 
             if (code.Length > 30 || name.Length > 150)
-                return FeedbackServiceResult<FeedbackApplicationDto>
-                    .Failure("Application code or name exceeds the permitted length.");
+                return ResponseDto.Failure("Application code or name exceeds the permitted length.");
 
             if (request.Description?.Length > 1000)
-                return FeedbackServiceResult<FeedbackApplicationDto>
-                    .Failure("Description cannot exceed 1000 characters.");
+                return ResponseDto.Failure("Description cannot exceed 1000 characters.");
 
             var application = await _db.FeedbackApplications
                 .FirstOrDefaultAsync(x =>
                     x.FeedbackApplicationId == feedbackApplicationId);
 
             if (application == null)
-                return FeedbackServiceResult<FeedbackApplicationDto>
+                return ResponseDto
                     .Failure("Feedback application not found.");
 
             var duplicate = await _db.FeedbackApplications
@@ -164,10 +165,10 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
                     x.ApplicationCode == code);
 
             if (duplicate)
-                return FeedbackServiceResult<FeedbackApplicationDto>
+                return ResponseDto
                     .Failure("Another application already uses this code.");
 
-            application.ApplicationCode = code;
+            application.ApplicationCode = code; 
             application.ApplicationName = name;
             application.Description = request.Description?.Trim();
             application.UpdatedByUserId = CurrentUserId;
@@ -175,18 +176,18 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
 
             await _db.SaveChangesAsync();
 
-            return FeedbackServiceResult<FeedbackApplicationDto>
+            return ResponseDto
                 .Success(MapApplication(application),
                     "Feedback application updated successfully.");
         }
 
-        public async Task<FeedbackServiceResult<bool>>
+        public async Task<ResponseDto>
             SetApplicationStatusAsync(
                 int feedbackApplicationId,
                 bool isActive)
         {
             if (string.IsNullOrWhiteSpace(CurrentUserId))
-                return FeedbackServiceResult<bool>
+                return ResponseDto
                     .Failure("Authenticated user could not be identified.");
 
             var application = await _db.FeedbackApplications
@@ -194,7 +195,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
                     x.FeedbackApplicationId == feedbackApplicationId);
 
             if (application == null)
-                return FeedbackServiceResult<bool>
+                return ResponseDto
                     .Failure("Feedback application not found.");
 
             application.IsActive = isActive;
@@ -203,7 +204,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
 
             await _db.SaveChangesAsync();
 
-            return FeedbackServiceResult<bool>.Success(
+            return ResponseDto.Success(
                 true,
                 isActive
                     ? "Feedback application activated."
@@ -212,7 +213,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
 
         // MODULES
 
-        public async Task<FeedbackServiceResult<List<FeedbackModuleDto>>>
+        public async Task<ResponseDto>
             GetModulesAsync(
                 int feedbackApplicationId,
                 bool includeInactive = false)
@@ -222,7 +223,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
                     x.FeedbackApplicationId == feedbackApplicationId);
 
             if (!applicationExists)
-                return FeedbackServiceResult<List<FeedbackModuleDto>>
+                return ResponseDto
                     .Failure("Feedback application not found.");
 
             var query = _db.FeedbackModules
@@ -248,33 +249,32 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
                 })
                 .ToListAsync();
 
-            return FeedbackServiceResult<List<FeedbackModuleDto>>
-                .Success(modules);
+            return ResponseDto.Success(modules);
         }
 
-        public async Task<FeedbackServiceResult<FeedbackModuleDto>>
+        public async Task<ResponseDto>
             CreateModuleAsync(
                 int feedbackApplicationId,
                 FeedbackModuleUpsertDto request)
         {
             if (string.IsNullOrWhiteSpace(CurrentUserId))
-                return FeedbackServiceResult<FeedbackModuleDto>
+                return ResponseDto
                     .Failure("Authenticated user could not be identified.");
 
             if (string.IsNullOrWhiteSpace(request.ModuleCode) ||
                 string.IsNullOrWhiteSpace(request.ModuleName))
-                return FeedbackServiceResult<FeedbackModuleDto>
+                return ResponseDto
                     .Failure("Module code and name are required.");
 
             var code = request.ModuleCode.Trim();
             var name = request.ModuleName.Trim();
 
             if (code.Length > 30 || name.Length > 150)
-                return FeedbackServiceResult<FeedbackModuleDto>
+                return ResponseDto
                     .Failure("Module code or name exceeds the permitted length.");
 
             if (request.Description?.Length > 1000)
-                return FeedbackServiceResult<FeedbackModuleDto>
+                return ResponseDto
                     .Failure("Description cannot exceed 1000 characters.");
 
             var application = await _db.FeedbackApplications
@@ -283,7 +283,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
                     x.IsActive);
 
             if (application == null)
-                return FeedbackServiceResult<FeedbackModuleDto>
+                return ResponseDto
                     .Failure("Active feedback application not found.");
 
             var duplicate = await _db.FeedbackModules
@@ -292,7 +292,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
                     x.ModuleCode == code);
 
             if (duplicate)
-                return FeedbackServiceResult<FeedbackModuleDto>
+                return ResponseDto
                     .Failure("This module code already exists in the application.");
 
             var module = new FeedbackModule
@@ -309,34 +309,33 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
             _db.FeedbackModules.Add(module);
             await _db.SaveChangesAsync();
 
-            return FeedbackServiceResult<FeedbackModuleDto>
-                .Success(MapModule(module),
-                    "Feedback module created successfully.");
+            return ResponseDto.Success(MapModule(module),
+                "Feedback module created successfully.");
         }
 
-        public async Task<FeedbackServiceResult<FeedbackModuleDto>>
+        public async Task<ResponseDto>
             UpdateModuleAsync(
                 int feedbackModuleId,
                 FeedbackModuleUpsertDto request)
         {
             if (string.IsNullOrWhiteSpace(CurrentUserId))
-                return FeedbackServiceResult<FeedbackModuleDto>
+                return ResponseDto
                     .Failure("Authenticated user could not be identified.");
 
             if (string.IsNullOrWhiteSpace(request.ModuleCode) ||
                 string.IsNullOrWhiteSpace(request.ModuleName))
-                return FeedbackServiceResult<FeedbackModuleDto>
+                return ResponseDto
                     .Failure("Module code and name are required.");
 
             var code = request.ModuleCode.Trim();
             var name = request.ModuleName.Trim();
 
             if (code.Length > 30 || name.Length > 150)
-                return FeedbackServiceResult<FeedbackModuleDto>
+                return ResponseDto
                     .Failure("Module code or name exceeds the permitted length.");
 
             if (request.Description?.Length > 1000)
-                return FeedbackServiceResult<FeedbackModuleDto>
+                return ResponseDto
                     .Failure("Description cannot exceed 1000 characters.");
 
             var module = await _db.FeedbackModules
@@ -344,7 +343,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
                     x.FeedbackModuleId == feedbackModuleId);
 
             if (module == null)
-                return FeedbackServiceResult<FeedbackModuleDto>
+                return ResponseDto
                     .Failure("Feedback module not found.");
 
             var duplicate = await _db.FeedbackModules
@@ -354,7 +353,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
                     x.ModuleCode == code);
 
             if (duplicate)
-                return FeedbackServiceResult<FeedbackModuleDto>
+                return ResponseDto
                     .Failure("Another module already uses this code in the application.");
 
             module.ModuleCode = code;
@@ -365,18 +364,18 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
 
             await _db.SaveChangesAsync();
 
-            return FeedbackServiceResult<FeedbackModuleDto>
+            return ResponseDto
                 .Success(MapModule(module),
                     "Feedback module updated successfully.");
         }
 
-        public async Task<FeedbackServiceResult<bool>>
+        public async Task<ResponseDto>
             SetModuleStatusAsync(
                 int feedbackModuleId,
                 bool isActive)
         {
             if (string.IsNullOrWhiteSpace(CurrentUserId))
-                return FeedbackServiceResult<bool>
+                return ResponseDto
                     .Failure("Authenticated user could not be identified.");
 
             var module = await _db.FeedbackModules
@@ -384,7 +383,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
                     x.FeedbackModuleId == feedbackModuleId);
 
             if (module == null)
-                return FeedbackServiceResult<bool>
+                return ResponseDto
                     .Failure("Feedback module not found.");
 
             module.IsActive = isActive;
@@ -393,7 +392,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
 
             await _db.SaveChangesAsync();
 
-            return FeedbackServiceResult<bool>.Success(
+            return ResponseDto.Success(
                 true,
                 isActive
                     ? "Feedback module activated."

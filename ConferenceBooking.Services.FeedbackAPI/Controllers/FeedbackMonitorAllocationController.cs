@@ -1,5 +1,5 @@
 ﻿using ConferenceBooking.Services.FeedbackAPI.Models.Dto;
-using ConferenceBooking.Services.FeedbackAPI.Services.IService;
+using ConferenceBooking.Services.FeedbackAPI.Service.IService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
