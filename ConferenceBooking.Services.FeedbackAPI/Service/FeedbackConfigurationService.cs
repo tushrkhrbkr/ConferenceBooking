@@ -12,394 +12,693 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
     {
         private readonly ApplicationDbContext _db;
         private readonly ICurrentUserService _currentUser;
-        private readonly ResponseDto response;
+        private readonly ILogger<FeedbackConfigurationService> _logger;
 
         public FeedbackConfigurationService(
             ApplicationDbContext db,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            ILogger<FeedbackConfigurationService> logger)
         {
             _db = db;
             _currentUser = currentUser;
-            response = new ResponseDto();
+            _logger = logger;
         }
 
         private string? CurrentUserId => _currentUser.UserId;
 
+        // =====================================================
         // APPLICATIONS
+        // =====================================================
 
-        public async Task<ResponseDto> GetApplicationsAsync(bool includeInactive = false)
+        public async Task<ResponseDto> GetApplicationsAsync(
+            bool includeInactive = false)
         {
-            var query = _db.FeedbackApplications.AsNoTracking();
+            var response = new ResponseDto();
 
-            if (!includeInactive)
-                query = query.Where(x => x.IsActive);
             try
             {
+                var query = _db.FeedbackApplications.AsNoTracking();
+
+                if (!includeInactive)
+                    query = query.Where(x => x.IsActive);
+
                 var applications = await query
-                .OrderBy(x => x.ApplicationName)
-                .Select(x => new FeedbackApplicationDto
-                {
-                    FeedbackApplicationId = x.FeedbackApplicationId,
-                    ApplicationCode = x.ApplicationCode,
-                    ApplicationName = x.ApplicationName,
-                    Description = x.Description,
-                    IsActive = x.IsActive,
-                    CreatedAtUtc = x.CreatedAtUtc,
-                    UpdatedAtUtc = x.UpdatedAtUtc
-                })
-                .ToListAsync();
+                    .OrderBy(x => x.ApplicationName)
+                    .Select(x => new FeedbackApplicationDto
+                    {
+                        FeedbackApplicationId = x.FeedbackApplicationId,
+                        ApplicationCode = x.ApplicationCode,
+                        ApplicationName = x.ApplicationName,
+                        Description = x.Description,
+                        IsActive = x.IsActive,
+                        CreatedAtUtc = x.CreatedAtUtc,
+                        UpdatedAtUtc = x.UpdatedAtUtc
+                    })
+                    .ToListAsync();
 
                 response.Result = applications;
             }
-            catch (Exception ex) { 
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Error retrieving Feedback applications.");
+
                 response.IsSuccess = false;
-                response.Message = $"An error occurred while retrieving applications: {ex.Message}";
+                response.Message =
+                    $"An error occurred while retrieving applications: {ex.Message}";
                 response.StatusCode = 500;
             }
-            
 
             return response;
         }
 
-        public async Task<ResponseDto>
-            GetApplicationAsync(int feedbackApplicationId)
+        public async Task<ResponseDto> GetApplicationAsync(
+            int feedbackApplicationId)
         {
-            var application = await _db.FeedbackApplications
-                .AsNoTracking()
-                .Where(x => x.FeedbackApplicationId == feedbackApplicationId)
-                .Select(x => new FeedbackApplicationDto
-                {
-                    FeedbackApplicationId = x.FeedbackApplicationId,
-                    ApplicationCode = x.ApplicationCode,
-                    ApplicationName = x.ApplicationName,
-                    Description = x.Description,
-                    IsActive = x.IsActive,
-                    CreatedAtUtc = x.CreatedAtUtc,
-                    UpdatedAtUtc = x.UpdatedAtUtc
-                })
-                .FirstOrDefaultAsync();
+            var response = new ResponseDto();
 
-            if (application == null)
-                return ResponseDto.Failure("Feedback application not found.");
-
-            return ResponseDto.Success(application);
-        }
-
-        public async Task<ResponseDto>
-            CreateApplicationAsync(FeedbackApplicationUpsertDto request)
-        {
-            if (string.IsNullOrWhiteSpace(CurrentUserId))
-                return ResponseDto
-                    .Failure("Authenticated user could not be identified.");
-
-            if (string.IsNullOrWhiteSpace(request.ApplicationCode) ||
-                string.IsNullOrWhiteSpace(request.ApplicationName))
-                return ResponseDto.Failure("Application code and name are required.");
-
-            var code = request.ApplicationCode.Trim();
-            var name = request.ApplicationName.Trim();
-
-            if (code.Length > 30 || name.Length > 150)
-                return ResponseDto.Failure("Application code or name exceeds the permitted length.");
-
-            if (request.Description?.Length > 1000)
-                return ResponseDto.Failure("Description cannot exceed 1000 characters.");
-                    
-
-            var duplicate = await _db.FeedbackApplications
-                .AnyAsync(x => x.ApplicationCode == code);
-
-            if (duplicate)
-                return ResponseDto
-                    .Failure("An application with this code already exists.");
-
-            var application = new FeedbackApplication
+            try
             {
-                ApplicationCode = code,
-                ApplicationName = name,
-                Description = request.Description?.Trim(),
-                IsActive = true,
-                CreatedByUserId = CurrentUserId,
-                CreatedAtUtc = DateTime.UtcNow
-            };
+                var application = await _db.FeedbackApplications
+                    .AsNoTracking()
+                    .Where(x =>
+                        x.FeedbackApplicationId == feedbackApplicationId)
+                    .Select(x => new FeedbackApplicationDto
+                    {
+                        FeedbackApplicationId = x.FeedbackApplicationId,
+                        ApplicationCode = x.ApplicationCode,
+                        ApplicationName = x.ApplicationName,
+                        Description = x.Description,
+                        IsActive = x.IsActive,
+                        CreatedAtUtc = x.CreatedAtUtc,
+                        UpdatedAtUtc = x.UpdatedAtUtc
+                    })
+                    .FirstOrDefaultAsync();
 
-            _db.FeedbackApplications.Add(application);
-            await _db.SaveChangesAsync();
+                if (application == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Feedback application not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
 
-            return ResponseDto.Success(MapApplication(application),
-                "Feedback application created successfully.");
+                response.Result = application;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Error retrieving Feedback application {ApplicationId}.",
+                    feedbackApplicationId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    $"An error occurred while retrieving the application: {ex.Message}";
+                response.StatusCode = 500;
+            }
+
+            return response;
         }
 
-        public async Task<ResponseDto>
-            UpdateApplicationAsync(
-                int feedbackApplicationId,
-                FeedbackApplicationUpsertDto request)
+        public async Task<ResponseDto> CreateApplicationAsync(
+            FeedbackApplicationUpsertDto request)
         {
-            if (string.IsNullOrWhiteSpace(CurrentUserId))
-                return ResponseDto.Failure("Authenticated user could not be identified.");
+            var response = new ResponseDto();
 
-            if (string.IsNullOrWhiteSpace(request.ApplicationCode) ||
-                string.IsNullOrWhiteSpace(request.ApplicationName))
-                return ResponseDto.Failure("Application code and name are required.");
+            try
+            {
+                if (string.IsNullOrWhiteSpace(CurrentUserId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
 
-            var code = request.ApplicationCode.Trim();
-            var name = request.ApplicationName.Trim();
+                if (string.IsNullOrWhiteSpace(request.ApplicationCode) ||
+                    string.IsNullOrWhiteSpace(request.ApplicationName))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Application code and name are required.";
+                    response.StatusCode = 400;
+                    return response;
+                }
 
-            if (code.Length > 30 || name.Length > 150)
-                return ResponseDto.Failure("Application code or name exceeds the permitted length.");
+                var code = request.ApplicationCode.Trim();
+                var name = request.ApplicationName.Trim();
 
-            if (request.Description?.Length > 1000)
-                return ResponseDto.Failure("Description cannot exceed 1000 characters.");
+                if (code.Length > 30 || name.Length > 150)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Application code or name exceeds the permitted length.";
+                    response.StatusCode = 400;
+                    return response;
+                }
 
-            var application = await _db.FeedbackApplications
-                .FirstOrDefaultAsync(x =>
-                    x.FeedbackApplicationId == feedbackApplicationId);
+                if (request.Description?.Length > 1000)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Description cannot exceed 1000 characters.";
+                    response.StatusCode = 400;
+                    return response;
+                }
 
-            if (application == null)
-                return ResponseDto
-                    .Failure("Feedback application not found.");
+                var duplicate = await _db.FeedbackApplications
+                    .AnyAsync(x => x.ApplicationCode == code);
 
-            var duplicate = await _db.FeedbackApplications
-                .AnyAsync(x =>
-                    x.FeedbackApplicationId != feedbackApplicationId &&
-                    x.ApplicationCode == code);
+                if (duplicate)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "An application with this code already exists.";
+                    response.StatusCode = 409;
+                    return response;
+                }
 
-            if (duplicate)
-                return ResponseDto
-                    .Failure("Another application already uses this code.");
+                var application = new FeedbackApplication
+                {
+                    ApplicationCode = code,
+                    ApplicationName = name,
+                    Description = request.Description?.Trim(),
+                    IsActive = true,
+                    CreatedByUserId = CurrentUserId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
 
-            application.ApplicationCode = code; 
-            application.ApplicationName = name;
-            application.Description = request.Description?.Trim();
-            application.UpdatedByUserId = CurrentUserId;
-            application.UpdatedAtUtc = DateTime.UtcNow;
+                _db.FeedbackApplications.Add(application);
+                await _db.SaveChangesAsync();
 
-            await _db.SaveChangesAsync();
+                response.Result = MapApplication(application);
+                response.Message =
+                    "Feedback application created successfully.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Error creating Feedback application.");
 
-            return ResponseDto
-                .Success(MapApplication(application),
-                    "Feedback application updated successfully.");
+                response.IsSuccess = false;
+                response.Message =
+                    $"An error occurred while creating the application: {ex.Message}";
+                response.StatusCode = 500;
+            }
+
+            return response;
         }
 
-        public async Task<ResponseDto>
-            SetApplicationStatusAsync(
-                int feedbackApplicationId,
-                bool isActive)
+        public async Task<ResponseDto> UpdateApplicationAsync(
+            int feedbackApplicationId,
+            FeedbackApplicationUpsertDto request)
         {
-            if (string.IsNullOrWhiteSpace(CurrentUserId))
-                return ResponseDto
-                    .Failure("Authenticated user could not be identified.");
+            var response = new ResponseDto();
 
-            var application = await _db.FeedbackApplications
-                .FirstOrDefaultAsync(x =>
-                    x.FeedbackApplicationId == feedbackApplicationId);
+            try
+            {
+                if (string.IsNullOrWhiteSpace(CurrentUserId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
 
-            if (application == null)
-                return ResponseDto
-                    .Failure("Feedback application not found.");
+                if (string.IsNullOrWhiteSpace(request.ApplicationCode) ||
+                    string.IsNullOrWhiteSpace(request.ApplicationName))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Application code and name are required.";
+                    response.StatusCode = 400;
+                    return response;
+                }
 
-            application.IsActive = isActive;
-            application.UpdatedByUserId = CurrentUserId;
-            application.UpdatedAtUtc = DateTime.UtcNow;
+                var code = request.ApplicationCode.Trim();
+                var name = request.ApplicationName.Trim();
 
-            await _db.SaveChangesAsync();
+                if (code.Length > 30 || name.Length > 150)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Application code or name exceeds the permitted length.";
+                    response.StatusCode = 400;
+                    return response;
+                }
 
-            return ResponseDto.Success(
-                true,
-                isActive
+                if (request.Description?.Length > 1000)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Description cannot exceed 1000 characters.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var application = await _db.FeedbackApplications
+                    .FirstOrDefaultAsync(x =>
+                        x.FeedbackApplicationId == feedbackApplicationId);
+
+                if (application == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Feedback application not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                var duplicate = await _db.FeedbackApplications
+                    .AnyAsync(x =>
+                        x.FeedbackApplicationId != feedbackApplicationId &&
+                        x.ApplicationCode == code);
+
+                if (duplicate)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Another application already uses this code.";
+                    response.StatusCode = 409;
+                    return response;
+                }
+
+                application.ApplicationCode = code;
+                application.ApplicationName = name;
+                application.Description = request.Description?.Trim();
+                application.UpdatedByUserId = CurrentUserId;
+                application.UpdatedAtUtc = DateTime.UtcNow;
+
+                await _db.SaveChangesAsync();
+
+                response.Result = MapApplication(application);
+                response.Message =
+                    "Feedback application updated successfully.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Error updating Feedback application {ApplicationId}.",
+                    feedbackApplicationId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    $"An error occurred while updating the application: {ex.Message}";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
+
+        public async Task<ResponseDto> SetApplicationStatusAsync(
+            int feedbackApplicationId,
+            bool isActive)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                if (string.IsNullOrWhiteSpace(CurrentUserId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                var application = await _db.FeedbackApplications
+                    .FirstOrDefaultAsync(x =>
+                        x.FeedbackApplicationId == feedbackApplicationId);
+
+                if (application == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Feedback application not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                application.IsActive = isActive;
+                application.UpdatedByUserId = CurrentUserId;
+                application.UpdatedAtUtc = DateTime.UtcNow;
+
+                await _db.SaveChangesAsync();
+
+                response.Result = true;
+                response.Message = isActive
                     ? "Feedback application activated."
-                    : "Feedback application deactivated.");
-        }
-
-        // MODULES
-
-        public async Task<ResponseDto>
-            GetModulesAsync(
-                int feedbackApplicationId,
-                bool includeInactive = false)
-        {
-            var applicationExists = await _db.FeedbackApplications
-                .AnyAsync(x =>
-                    x.FeedbackApplicationId == feedbackApplicationId);
-
-            if (!applicationExists)
-                return ResponseDto
-                    .Failure("Feedback application not found.");
-
-            var query = _db.FeedbackModules
-                .AsNoTracking()
-                .Where(x =>
-                    x.FeedbackApplicationId == feedbackApplicationId);
-
-            if (!includeInactive)
-                query = query.Where(x => x.IsActive);
-
-            var modules = await query
-                .OrderBy(x => x.ModuleName)
-                .Select(x => new FeedbackModuleDto
-                {
-                    FeedbackModuleId = x.FeedbackModuleId,
-                    FeedbackApplicationId = x.FeedbackApplicationId,
-                    ModuleCode = x.ModuleCode,
-                    ModuleName = x.ModuleName,
-                    Description = x.Description,
-                    IsActive = x.IsActive,
-                    CreatedAtUtc = x.CreatedAtUtc,
-                    UpdatedAtUtc = x.UpdatedAtUtc
-                })
-                .ToListAsync();
-
-            return ResponseDto.Success(modules);
-        }
-
-        public async Task<ResponseDto>
-            CreateModuleAsync(
-                int feedbackApplicationId,
-                FeedbackModuleUpsertDto request)
-        {
-            if (string.IsNullOrWhiteSpace(CurrentUserId))
-                return ResponseDto
-                    .Failure("Authenticated user could not be identified.");
-
-            if (string.IsNullOrWhiteSpace(request.ModuleCode) ||
-                string.IsNullOrWhiteSpace(request.ModuleName))
-                return ResponseDto
-                    .Failure("Module code and name are required.");
-
-            var code = request.ModuleCode.Trim();
-            var name = request.ModuleName.Trim();
-
-            if (code.Length > 30 || name.Length > 150)
-                return ResponseDto
-                    .Failure("Module code or name exceeds the permitted length.");
-
-            if (request.Description?.Length > 1000)
-                return ResponseDto
-                    .Failure("Description cannot exceed 1000 characters.");
-
-            var application = await _db.FeedbackApplications
-                .FirstOrDefaultAsync(x =>
-                    x.FeedbackApplicationId == feedbackApplicationId &&
-                    x.IsActive);
-
-            if (application == null)
-                return ResponseDto
-                    .Failure("Active feedback application not found.");
-
-            var duplicate = await _db.FeedbackModules
-                .AnyAsync(x =>
-                    x.FeedbackApplicationId == feedbackApplicationId &&
-                    x.ModuleCode == code);
-
-            if (duplicate)
-                return ResponseDto
-                    .Failure("This module code already exists in the application.");
-
-            var module = new FeedbackModule
+                    : "Feedback application deactivated.";
+            }
+            catch (Exception ex)
             {
-                FeedbackApplicationId = feedbackApplicationId,
-                ModuleCode = code,
-                ModuleName = name,
-                Description = request.Description?.Trim(),
-                IsActive = true,
-                CreatedByUserId = CurrentUserId,
-                CreatedAtUtc = DateTime.UtcNow
-            };
+                _logger.LogError(ex,
+                    "Error changing status of Feedback application {ApplicationId}.",
+                    feedbackApplicationId);
 
-            _db.FeedbackModules.Add(module);
-            await _db.SaveChangesAsync();
+                response.IsSuccess = false;
+                response.Message =
+                    $"An error occurred while updating application status: {ex.Message}";
+                response.StatusCode = 500;
+            }
 
-            return ResponseDto.Success(MapModule(module),
-                "Feedback module created successfully.");
+            return response;
         }
 
-        public async Task<ResponseDto>
-            UpdateModuleAsync(
-                int feedbackModuleId,
-                FeedbackModuleUpsertDto request)
+        // =====================================================
+        // MODULES
+        // =====================================================
+
+        public async Task<ResponseDto> GetModulesAsync(
+            int feedbackApplicationId,
+            bool includeInactive = false)
         {
-            if (string.IsNullOrWhiteSpace(CurrentUserId))
-                return ResponseDto
-                    .Failure("Authenticated user could not be identified.");
+            var response = new ResponseDto();
 
-            if (string.IsNullOrWhiteSpace(request.ModuleCode) ||
-                string.IsNullOrWhiteSpace(request.ModuleName))
-                return ResponseDto
-                    .Failure("Module code and name are required.");
+            try
+            {
+                var applicationExists = await _db.FeedbackApplications
+                    .AnyAsync(x =>
+                        x.FeedbackApplicationId == feedbackApplicationId);
 
-            var code = request.ModuleCode.Trim();
-            var name = request.ModuleName.Trim();
+                if (!applicationExists)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Feedback application not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
 
-            if (code.Length > 30 || name.Length > 150)
-                return ResponseDto
-                    .Failure("Module code or name exceeds the permitted length.");
+                var query = _db.FeedbackModules
+                    .AsNoTracking()
+                    .Where(x =>
+                        x.FeedbackApplicationId == feedbackApplicationId);
 
-            if (request.Description?.Length > 1000)
-                return ResponseDto
-                    .Failure("Description cannot exceed 1000 characters.");
+                if (!includeInactive)
+                    query = query.Where(x => x.IsActive);
 
-            var module = await _db.FeedbackModules
-                .FirstOrDefaultAsync(x =>
-                    x.FeedbackModuleId == feedbackModuleId);
+                var modules = await query
+                    .OrderBy(x => x.ModuleName)
+                    .Select(x => new FeedbackModuleDto
+                    {
+                        FeedbackModuleId = x.FeedbackModuleId,
+                        FeedbackApplicationId = x.FeedbackApplicationId,
+                        ModuleCode = x.ModuleCode,
+                        ModuleName = x.ModuleName,
+                        Description = x.Description,
+                        IsActive = x.IsActive,
+                        CreatedAtUtc = x.CreatedAtUtc,
+                        UpdatedAtUtc = x.UpdatedAtUtc
+                    })
+                    .ToListAsync();
 
-            if (module == null)
-                return ResponseDto
-                    .Failure("Feedback module not found.");
+                response.Result = modules;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Error retrieving modules for Feedback application {ApplicationId}.",
+                    feedbackApplicationId);
 
-            var duplicate = await _db.FeedbackModules
-                .AnyAsync(x =>
-                    x.FeedbackModuleId != feedbackModuleId &&
-                    x.FeedbackApplicationId == module.FeedbackApplicationId &&
-                    x.ModuleCode == code);
+                response.IsSuccess = false;
+                response.Message =
+                    $"An error occurred while retrieving modules: {ex.Message}";
+                response.StatusCode = 500;
+            }
 
-            if (duplicate)
-                return ResponseDto
-                    .Failure("Another module already uses this code in the application.");
-
-            module.ModuleCode = code;
-            module.ModuleName = name;
-            module.Description = request.Description?.Trim();
-            module.UpdatedByUserId = CurrentUserId;
-            module.UpdatedAtUtc = DateTime.UtcNow;
-
-            await _db.SaveChangesAsync();
-
-            return ResponseDto
-                .Success(MapModule(module),
-                    "Feedback module updated successfully.");
+            return response;
         }
 
-        public async Task<ResponseDto>
-            SetModuleStatusAsync(
-                int feedbackModuleId,
-                bool isActive)
+        public async Task<ResponseDto> CreateModuleAsync(
+            int feedbackApplicationId,
+            FeedbackModuleUpsertDto request)
         {
-            if (string.IsNullOrWhiteSpace(CurrentUserId))
-                return ResponseDto
-                    .Failure("Authenticated user could not be identified.");
+            var response = new ResponseDto();
 
-            var module = await _db.FeedbackModules
-                .FirstOrDefaultAsync(x =>
-                    x.FeedbackModuleId == feedbackModuleId);
+            try
+            {
+                if (string.IsNullOrWhiteSpace(CurrentUserId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
 
-            if (module == null)
-                return ResponseDto
-                    .Failure("Feedback module not found.");
+                if (string.IsNullOrWhiteSpace(request.ModuleCode) ||
+                    string.IsNullOrWhiteSpace(request.ModuleName))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Module code and name are required.";
+                    response.StatusCode = 400;
+                    return response;
+                }
 
-            module.IsActive = isActive;
-            module.UpdatedByUserId = CurrentUserId;
-            module.UpdatedAtUtc = DateTime.UtcNow;
+                var code = request.ModuleCode.Trim();
+                var name = request.ModuleName.Trim();
 
-            await _db.SaveChangesAsync();
+                if (code.Length > 30 || name.Length > 150)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Module code or name exceeds the permitted length.";
+                    response.StatusCode = 400;
+                    return response;
+                }
 
-            return ResponseDto.Success(
-                true,
-                isActive
+                if (request.Description?.Length > 1000)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Description cannot exceed 1000 characters.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var application = await _db.FeedbackApplications
+                    .FirstOrDefaultAsync(x =>
+                        x.FeedbackApplicationId == feedbackApplicationId &&
+                        x.IsActive);
+
+                if (application == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Active feedback application not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                var duplicate = await _db.FeedbackModules
+                    .AnyAsync(x =>
+                        x.FeedbackApplicationId == feedbackApplicationId &&
+                        x.ModuleCode == code);
+
+                if (duplicate)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "This module code already exists in the application.";
+                    response.StatusCode = 409;
+                    return response;
+                }
+
+                var module = new FeedbackModule
+                {
+                    FeedbackApplicationId = feedbackApplicationId,
+                    ModuleCode = code,
+                    ModuleName = name,
+                    Description = request.Description?.Trim(),
+                    IsActive = true,
+                    CreatedByUserId = CurrentUserId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+
+                _db.FeedbackModules.Add(module);
+                await _db.SaveChangesAsync();
+
+                response.Result = MapModule(module);
+                response.Message =
+                    "Feedback module created successfully.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Error creating module for Feedback application {ApplicationId}.",
+                    feedbackApplicationId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    $"An error occurred while creating the module: {ex.Message}";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
+
+        public async Task<ResponseDto> UpdateModuleAsync(
+            int feedbackModuleId,
+            FeedbackModuleUpsertDto request)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                if (string.IsNullOrWhiteSpace(CurrentUserId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                if (string.IsNullOrWhiteSpace(request.ModuleCode) ||
+                    string.IsNullOrWhiteSpace(request.ModuleName))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Module code and name are required.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var code = request.ModuleCode.Trim();
+                var name = request.ModuleName.Trim();
+
+                if (code.Length > 30 || name.Length > 150)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Module code or name exceeds the permitted length.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                if (request.Description?.Length > 1000)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Description cannot exceed 1000 characters.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var module = await _db.FeedbackModules
+                    .FirstOrDefaultAsync(x =>
+                        x.FeedbackModuleId == feedbackModuleId);
+
+                if (module == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Feedback module not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                var duplicate = await _db.FeedbackModules
+                    .AnyAsync(x =>
+                        x.FeedbackModuleId != feedbackModuleId &&
+                        x.FeedbackApplicationId == module.FeedbackApplicationId &&
+                        x.ModuleCode == code);
+
+                if (duplicate)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Another module already uses this code in the application.";
+                    response.StatusCode = 409;
+                    return response;
+                }
+
+                module.ModuleCode = code;
+                module.ModuleName = name;
+                module.Description = request.Description?.Trim();
+                module.UpdatedByUserId = CurrentUserId;
+                module.UpdatedAtUtc = DateTime.UtcNow;
+
+                await _db.SaveChangesAsync();
+
+                response.Result = MapModule(module);
+                response.Message =
+                    "Feedback module updated successfully.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Error updating Feedback module {ModuleId}.",
+                    feedbackModuleId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    $"An error occurred while updating the module: {ex.Message}";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
+
+        public async Task<ResponseDto> SetModuleStatusAsync(
+            int feedbackModuleId,
+            bool isActive)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                if (string.IsNullOrWhiteSpace(CurrentUserId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                var module = await _db.FeedbackModules
+                    .FirstOrDefaultAsync(x =>
+                        x.FeedbackModuleId == feedbackModuleId);
+
+                if (module == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Feedback module not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                module.IsActive = isActive;
+                module.UpdatedByUserId = CurrentUserId;
+                module.UpdatedAtUtc = DateTime.UtcNow;
+
+                await _db.SaveChangesAsync();
+
+                response.Result = true;
+                response.Message = isActive
                     ? "Feedback module activated."
-                    : "Feedback module deactivated.");
+                    : "Feedback module deactivated.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Error changing status of Feedback module {ModuleId}.",
+                    feedbackModuleId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    $"An error occurred while updating module status: {ex.Message}";
+                response.StatusCode = 500;
+            }
+
+            return response;
         }
 
+        // =====================================================
         // MAPPING
+        // =====================================================
 
         private static FeedbackApplicationDto MapApplication(
             FeedbackApplication application)

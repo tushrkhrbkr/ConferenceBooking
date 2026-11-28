@@ -4,17 +4,15 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service.IService
 {
     public interface IFeedbackMonitorAllocationService
     {
-        Task<FeedbackServiceResult<List<FeedbackMonitorAllocationDto>>>
-            GetAllocationsAsync(
-                int feedbackApplicationId,
-                bool includeInactive = false);
+        Task<ResponseDto> GetAllocationsAsync(
+            int feedbackApplicationId,
+            bool includeInactive = false);
 
-        Task<FeedbackServiceResult<FeedbackMonitorAllocationDto>>
-            CreateAllocationAsync(
-                int feedbackApplicationId,
-                FeedbackMonitorAllocationCreateDto request);
+        Task<ResponseDto> CreateAllocationAsync(
+            int feedbackApplicationId,
+            FeedbackMonitorAllocationCreateDto request);
 
-        Task<FeedbackServiceResult<bool>>
-            EndAllocationAsync(long applicationMonitorAllocationId);
+        Task<ResponseDto> EndAllocationAsync(
+            long applicationMonitorAllocationId);
     }
 }
