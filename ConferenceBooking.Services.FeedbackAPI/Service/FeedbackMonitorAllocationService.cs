@@ -1,4 +1,4 @@
-﻿using ConferenceBooking.Services.AuthAPI.Service.IService;
+﻿using System.Net.Http.Json;
 using ConferenceBooking.Services.FeedbackAPI.Data;
 using ConferenceBooking.Services.FeedbackAPI.Models;
 using ConferenceBooking.Services.FeedbackAPI.Models.Dto;
@@ -13,21 +13,97 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
         private readonly ApplicationDbContext _db;
         private readonly ICurrentUserService _currentUser;
         private readonly ILogger<FeedbackMonitorAllocationService> _logger;
-        private readonly IAuthService _authService;
+        private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IConfiguration _configuration;
 
         public FeedbackMonitorAllocationService(
             ApplicationDbContext db,
             ICurrentUserService currentUser,
             ILogger<FeedbackMonitorAllocationService> logger,
-            IAuthService authService)
+            IHttpClientFactory httpClientFactory,
+            IConfiguration configuration)
         {
             _db = db;
             _currentUser = currentUser;
             _logger = logger;
-            _authService = authService; 
+            _httpClientFactory = httpClientFactory;
+            _configuration = configuration;
         }
 
         private string? CurrentUserId => _currentUser.UserId;
+
+        private async Task<bool> UpdateAuthApiRoleAsync(
+    string username,
+    string roleName,
+    bool assign)
+        {
+            var baseUrl = _configuration["AuthAPI:BaseUrl"];
+            var apiKey = _configuration["InternalServiceAuth:ApiKey"];
+
+            if (string.IsNullOrWhiteSpace(baseUrl))
+                throw new InvalidOperationException(
+                    "AuthAPI BaseUrl is not configured.");
+
+            if (string.IsNullOrWhiteSpace(apiKey))
+                throw new InvalidOperationException(
+                    "Internal service API key is not configured.");
+
+            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var authApiUri) ||
+                (authApiUri.Scheme != Uri.UriSchemeHttps &&
+                 authApiUri.Scheme != Uri.UriSchemeHttp))
+            {
+                throw new InvalidOperationException(
+                    "AuthAPI BaseUrl is invalid.");
+            }
+
+            var client = _httpClientFactory.CreateClient();
+
+            client.BaseAddress = authApiUri;
+
+            client.DefaultRequestHeaders.Remove("X-Internal-Service");
+            client.DefaultRequestHeaders.Remove("X-Internal-Api-Key");
+
+            client.DefaultRequestHeaders.Add(
+                "X-Internal-Service",
+                "FeedbackAPI");
+
+            client.DefaultRequestHeaders.Add(
+                "X-Internal-Api-Key",
+                apiKey);
+
+            var request = new
+            {
+                UserName = username,
+                RoleName = roleName
+            };
+
+            var endpoint = assign
+                ? "api/auth/internal/roles/assign"
+                : "api/auth/internal/roles/revoke";
+
+            var response = await client.PostAsJsonAsync(
+                endpoint,
+                request);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent =
+                    await response.Content.ReadAsStringAsync();
+
+                _logger.LogError(
+                    "AuthAPI role operation failed. Operation: {Operation}, " +
+                    "Username: {Username}, Role: {Role}, Status: {Status}, Response: {Response}",
+                    assign ? "Assign" : "Revoke",
+                    username,
+                    roleName,
+                    response.StatusCode,
+                    errorContent);
+
+                return false;
+            }
+
+            return true;
+        }
 
         // GET ALLOCATIONS
 
@@ -244,9 +320,10 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
                     try
                     {
-                        roleAssigned = await _authService.AssignRole(
+                        roleAssigned = await UpdateAuthApiRoleAsync(
                             userProfile.Username,
-                            "SubAdminF");
+                            "SubAdminF",
+                            true);
                     }
                     catch
                     {
@@ -426,9 +503,10 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
                 try
                 {
-                    roleRevoked = await _authService.RevokeRole(
+                    roleRevoked = await UpdateAuthApiRoleAsync(
                         userProfile.Username,
-                        "SubAdminF");
+                        "SubAdminF",
+                        false);
                 }
                 catch
                 {
