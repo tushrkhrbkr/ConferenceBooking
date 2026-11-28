@@ -1,4 +1,5 @@
-﻿using ConferenceBooking.Services.FeedbackAPI.Data;
+﻿using ConferenceBooking.Services.AuthAPI.Service.IService;
+using ConferenceBooking.Services.FeedbackAPI.Data;
 using ConferenceBooking.Services.FeedbackAPI.Models;
 using ConferenceBooking.Services.FeedbackAPI.Models.Dto;
 using ConferenceBooking.Services.FeedbackAPI.Service.IService;
@@ -12,15 +13,18 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
         private readonly ApplicationDbContext _db;
         private readonly ICurrentUserService _currentUser;
         private readonly ILogger<FeedbackMonitorAllocationService> _logger;
+        private readonly IAuthService _authService;
 
         public FeedbackMonitorAllocationService(
             ApplicationDbContext db,
             ICurrentUserService currentUser,
-            ILogger<FeedbackMonitorAllocationService> logger)
+            ILogger<FeedbackMonitorAllocationService> logger,
+            IAuthService authService)
         {
             _db = db;
             _currentUser = currentUser;
             _logger = logger;
+            _authService = authService; 
         }
 
         private string? CurrentUserId => _currentUser.UserId;
@@ -102,8 +106,6 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
             return response;
         }
 
-        // CREATE ALLOCATION
-
         public async Task<ResponseDto> CreateAllocationAsync(
             int feedbackApplicationId,
             FeedbackMonitorAllocationCreateDto request)
@@ -121,7 +123,8 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     return response;
                 }
 
-                if (string.IsNullOrWhiteSpace(request.SubAdminUserId))
+                if (request == null ||
+                    string.IsNullOrWhiteSpace(request.SubAdminUserId))
                 {
                     response.IsSuccess = false;
                     response.Message = "SubAdmin user ID is required.";
@@ -155,6 +158,23 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     return response;
                 }
 
+                // Validate the selected user and retrieve the Identity username.
+                var userProfile = await _db.UserProfiles
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(x =>
+                        x.UserId == subAdminUserId &&
+                        x.IsActive);
+
+                if (userProfile == null ||
+                    string.IsNullOrWhiteSpace(userProfile.Username))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Active SubAdmin user profile not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
                 var effectiveFromUtc =
                     request.EffectiveFromUtc ?? DateTime.UtcNow;
 
@@ -170,9 +190,8 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     return response;
                 }
 
-                // Prevent overlapping allocations for the same
-                // application and SubAdmin user.
-
+                // Prevent overlapping allocations for the same application
+                // and SubAdmin user.
                 var overlappingAllocation =
                     await _db.FeedbackApplicationMonitorAllocations
                         .AnyAsync(x =>
@@ -193,6 +212,14 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     return response;
                 }
 
+                // Count allocations across ALL Feedback applications.
+                // Future-dated allocations are included because IsActive is true.
+                var existingActiveAllocationCount =
+                    await _db.FeedbackApplicationMonitorAllocations
+                        .CountAsync(x =>
+                            x.SubAdminUserId == subAdminUserId &&
+                            x.IsActive);
+
                 var allocation = new FeedbackApplicationMonitorAllocation
                 {
                     FeedbackApplicationId = feedbackApplicationId,
@@ -208,7 +235,49 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
                 await _db.SaveChangesAsync();
 
-                var result = new FeedbackMonitorAllocationDto
+                // FIRST ALLOCATION:
+                // Assign SubAdminF only when this is the user's first
+                // active allocation anywhere in the Feedback module.
+                if (existingActiveAllocationCount == 0)
+                {
+                    bool roleAssigned;
+
+                    try
+                    {
+                        roleAssigned = await _authService.AssignRole(
+                            userProfile.Username,
+                            "SubAdminF");
+                    }
+                    catch
+                    {
+                        // Compensate for a failed role assignment.
+                        _db.FeedbackApplicationMonitorAllocations.Remove(
+                            allocation);
+
+                        await _db.SaveChangesAsync();
+
+                        throw;
+                    }
+
+                    if (!roleAssigned)
+                    {
+                        _db.FeedbackApplicationMonitorAllocations.Remove(
+                            allocation);
+
+                        await _db.SaveChangesAsync();
+
+                        response.IsSuccess = false;
+                        response.Message =
+                            "Allocation could not be completed because SubAdminF role assignment failed.";
+                        response.StatusCode = 500;
+                        return response;
+                    }
+                }
+
+                // ADDITIONAL ALLOCATION:
+                // No AuthAPI call is required. The user already has SubAdminF.
+
+                response.Result = new FeedbackMonitorAllocationDto
                 {
                     ApplicationMonitorAllocationId =
                         allocation.ApplicationMonitorAllocationId,
@@ -229,9 +298,10 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     CreatedAtUtc = allocation.CreatedAtUtc
                 };
 
-                response.Result = result;
                 response.Message =
-                    "SubAdmin monitoring allocation created successfully.";
+                    existingActiveAllocationCount == 0
+                        ? "First monitoring allocation created and SubAdminF role assigned successfully."
+                        : "Additional monitoring allocation created successfully.";
             }
             catch (Exception ex)
             {
@@ -249,10 +319,8 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
             return response;
         }
 
-        // END ALLOCATION
-
         public async Task<ResponseDto> EndAllocationAsync(
-            long applicationMonitorAllocationId)
+    long applicationMonitorAllocationId)
         {
             var response = new ResponseDto();
 
@@ -290,12 +358,14 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     return response;
                 }
 
+                var subAdminUserId = allocation.SubAdminUserId;
+
+                // Preserve the original value in case role revocation fails.
+                var originalEffectiveToUtc = allocation.EffectiveToUtc;
+
                 var now = DateTime.UtcNow;
 
                 allocation.IsActive = false;
-
-                // Avoid an end date earlier than the start date
-                // when cancelling a future-dated allocation.
 
                 allocation.EffectiveToUtc =
                     now < allocation.EffectiveFromUtc
@@ -304,9 +374,97 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
                 await _db.SaveChangesAsync();
 
-                response.Result = true;
+                // Count remaining active allocations across ALL applications.
+                var remainingActiveAllocationCount =
+                    await _db.FeedbackApplicationMonitorAllocations
+                        .CountAsync(x =>
+                            x.SubAdminUserId == subAdminUserId &&
+                            x.IsActive);
+
+                // ONE ALLOCATION ENDS, OTHERS REMAIN:
+                // Keep SubAdminF. Do not call AuthAPI.
+                if (remainingActiveAllocationCount > 0)
+                {
+                    response.Result = new
+                    {
+                        AllocationEnded = true,
+                        RemainingActiveAllocations =
+                            remainingActiveAllocationCount,
+                        SubAdminRoleRevoked = false
+                    };
+
+                    response.Message =
+                        "Monitoring allocation ended successfully. SubAdminF role retained because other active allocations exist.";
+
+                    return response;
+                }
+
+                // LAST ACTIVE ALLOCATION:
+                // Revoke SubAdminF.
+                var userProfile = await _db.UserProfiles
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(x =>
+                        x.UserId == subAdminUserId);
+
+                if (userProfile == null ||
+                    string.IsNullOrWhiteSpace(userProfile.Username))
+                {
+                    // Restore allocation if the user cannot be identified.
+                    allocation.IsActive = true;
+                    allocation.EffectiveToUtc = originalEffectiveToUtc;
+
+                    await _db.SaveChangesAsync();
+
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Allocation was restored because the SubAdmin user profile could not be found.";
+                    response.StatusCode = 500;
+                    return response;
+                }
+
+                bool roleRevoked;
+
+                try
+                {
+                    roleRevoked = await _authService.RevokeRole(
+                        userProfile.Username,
+                        "SubAdminF");
+                }
+                catch
+                {
+                    // Restore the allocation if AuthAPI fails.
+                    allocation.IsActive = true;
+                    allocation.EffectiveToUtc = originalEffectiveToUtc;
+
+                    await _db.SaveChangesAsync();
+
+                    throw;
+                }
+
+                if (!roleRevoked)
+                {
+                    // Keep the allocation active if role revocation failed.
+                    allocation.IsActive = true;
+                    allocation.EffectiveToUtc = originalEffectiveToUtc;
+
+                    await _db.SaveChangesAsync();
+
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Allocation was restored because SubAdminF role revocation failed.";
+                    response.StatusCode = 500;
+                    return response;
+                }
+
+                response.Result = new
+                {
+                    AllocationEnded = true,
+                    RemainingActiveAllocations = 0,
+                    SubAdminRoleRevoked = true
+                };
+
                 response.Message =
-                    "SubAdmin monitoring allocation ended successfully.";
+                    "Last active monitoring allocation ended successfully. SubAdminF role revoked.";
             }
             catch (Exception ex)
             {

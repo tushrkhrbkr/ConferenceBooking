@@ -1577,48 +1577,125 @@ namespace ConferenceBooking.Services.AuthAPI.Service
 
         public async Task<bool> AssignRole(string username, string roleName)
         {
-            if (string.Equals(roleName,"Admin",StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(username) ||
+                string.IsNullOrWhiteSpace(roleName))
             {
                 return false;
             }
-            var user = _db.ApplicationUsers.FirstOrDefault(u => u.UserName.ToLower() == username.ToLower());
-            if (user != null)
+
+            if (string.Equals(
+                roleName,
+                "Admin",
+                StringComparison.OrdinalIgnoreCase))
             {
-                var role = await _roleManager.FindByNameAsync(roleName);
+                return false;
+            }
 
-                if (role == null)
+            var user = await _userManager.FindByNameAsync(username.Trim());
+
+            if (user == null)
+            {
+                return false;
+            }
+
+            // Ensure the role exists.
+            var role = await _roleManager.FindByNameAsync(roleName);
+
+            if (role == null)
+            {
+                var roleResult = await _roleManager.CreateAsync(
+                    new IdentityRole(roleName));
+
+                if (!roleResult.Succeeded)
                 {
-                    var roleResult =
-                        await _roleManager.CreateAsync(
-                            new IdentityRole(roleName));
-
-                    if (!roleResult.Succeeded)
-                    {
-                        throw new InvalidOperationException();
-                    }
-
+                    // Recheck in case another request created it concurrently.
                     role = await _roleManager.FindByNameAsync(roleName);
-                }
 
-                await _userManager.AddToRoleAsync(user, roleName);
+                    if (role == null)
+                    {
+                        throw new InvalidOperationException(
+                            "Unable to create role '" + roleName + "': " +
+                            string.Join("; ",
+                                roleResult.Errors.Select(x => x.Description)));
+                    }
+                }
+            }
+
+            // Idempotency: do not add a role the user already has.
+            if (await _userManager.IsInRoleAsync(user, roleName))
+            {
                 return true;
             }
-            return false;
+
+            var assignmentResult = await _userManager.AddToRoleAsync(
+                user,
+                roleName);
+
+            if (!assignmentResult.Succeeded)
+            {
+                // A concurrent request may have assigned it.
+                if (await _userManager.IsInRoleAsync(user, roleName))
+                {
+                    return true;
+                }
+
+                throw new InvalidOperationException(
+                    "Unable to assign role '" + roleName + "': " +
+                    string.Join("; ",
+                        assignmentResult.Errors.Select(x => x.Description)));
+            }
+
+            return true;
         }
 
         public async Task<bool> RevokeRole(string username, string roleName)
         {
-            if (string.Equals(roleName, "Admin", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(username) ||
+                string.IsNullOrWhiteSpace(roleName))
             {
                 return false;
             }
-            var user = _db.ApplicationUsers.FirstOrDefault(u => u.UserName.ToLower() == username.ToLower());
-            if (user != null)
+
+            if (string.Equals(
+                roleName,
+                "Admin",
+                StringComparison.OrdinalIgnoreCase))
             {
-                await _userManager.RemoveFromRoleAsync(user, roleName);
+                return false;
+            }
+
+            var user = await _userManager.FindByNameAsync(username.Trim());
+
+            if (user == null)
+            {
+                return false;
+            }
+
+            // Idempotency: a missing role assignment is already revoked.
+            if (!await _userManager.IsInRoleAsync(user, roleName))
+            {
                 return true;
             }
-            return false;
+
+            var revokeResult = await _userManager.RemoveFromRoleAsync(
+                user,
+                roleName);
+
+            if (!revokeResult.Succeeded)
+            {
+                // Recheck in case another request already removed it.
+                if (!await _userManager.IsInRoleAsync(user, roleName))
+                {
+                    return true;
+                }
+
+                throw new InvalidOperationException(
+                    "Unable to revoke role '" + roleName + "': " +
+                    string.Join("; ",
+                        revokeResult.Errors.Select(x => x.Description)));
+            }
+
+            return true;
         }
 
         public ResponseDto GetRole(string userid)

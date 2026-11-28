@@ -11,7 +11,6 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
     public class FeedbackAPIController : ControllerBase
     {
         private readonly IFeedbackAPIService _service;
-        private readonly IAuthService _authService;
 
         public FeedbackAPIController(
             IFeedbackAPIService service)

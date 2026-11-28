@@ -23,5 +23,9 @@
 	  <PackageReference Include="System.DirectoryServices.AccountManagement" Version="6.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\ConferenceBooking.Services.AuthAPI\ConferenceBooking.Services.AuthAPI.csproj" />
+  </ItemGroup>
+
 
 </Project>
