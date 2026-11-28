@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using System.Security.Claims;
 using System.Text;
 
 namespace ConferenceBooking.Services.BookingAPI.Extensions
@@ -13,6 +14,12 @@ namespace ConferenceBooking.Services.BookingAPI.Extensions
             var secret = settingsSection.GetValue<string>("Secret");
             var issuer = settingsSection.GetValue<string>("Issuer");
             var audience = settingsSection.GetValue<string>("Audience");
+
+            if (string.IsNullOrWhiteSpace(secret) || string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(audience))
+            {
+                throw new InvalidOperationException(
+                    "JWT configuration is missing. Check ApiSettings in appsettings.json.");
+            }
 
             var key = Encoding.ASCII.GetBytes(secret);
 
@@ -29,7 +36,9 @@ namespace ConferenceBooking.Services.BookingAPI.Extensions
                     ValidateIssuer = true,
                     ValidIssuer = issuer,
                     ValidAudience = audience,
-                    ValidateAudience = true
+                    ValidateAudience = true,
+                    NameClaimType = ClaimTypes.Name,
+                    RoleClaimType = ClaimTypes.Role
                 };
             });
             return builder;

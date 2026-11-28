@@ -5,6 +5,8 @@ using Microsoft.OpenApi.Models;
 using ConferenceBooking.Services.FeedbackAPI;
 using ConferenceBooking.Services.FeedbackAPI.Data;
 using ConferenceBooking.Services.FeedbackAPI.Extensions;
+using ConferenceBooking.Services.FeedbackAPI.Services.IService;
+using ConferenceBooking.Services.FeedbackAPI.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +20,10 @@ IMapper mapper = MappingConfig.RegisterMaps().CreateMapper();
 builder.Services.AddSingleton(mapper);
 builder.Services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
 builder.Services.AddHttpClient();
+builder.Services.AddHttpContextAccessor();
+
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+builder.Services.AddScoped<IFeedbackConfigurationService, FeedbackConfigurationService>();
 
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
@@ -45,6 +51,27 @@ builder.Services.AddSwaggerGen(option =>
         }
     });
 });
+
+
+builder.Services.AddAuthorization(options =>
+{
+    // Feedback module administrator
+    options.AddPolicy("FeedbackAdmin", policy =>
+        policy.RequireRole("AdminF"));
+
+    // Feedback module sub-administrator
+    options.AddPolicy("FeedbackSubAdmin", policy =>
+        policy.RequireRole("SubAdminF"));
+
+    // Both roles can access common Feedback functions
+    options.AddPolicy("FeedbackAccess", policy =>
+        policy.RequireRole("AdminF", "SubAdminF"));
+
+    options.AddPolicy("AuthenticatedUser", policy =>
+    policy.RequireAuthenticatedUser());
+});
+
+
 builder.AddAppAuthentication();
 
 var app = builder.Build();
