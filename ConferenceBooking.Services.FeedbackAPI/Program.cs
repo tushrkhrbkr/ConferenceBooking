@@ -1,12 +1,14 @@
 using AutoMapper;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.OpenApi.Models;
 using ConferenceBooking.Services.FeedbackAPI;
 using ConferenceBooking.Services.FeedbackAPI.Data;
 using ConferenceBooking.Services.FeedbackAPI.Extensions;
-using ConferenceBooking.Services.FeedbackAPI.Services.IService;
+using ConferenceBooking.Services.FeedbackAPI.Service;
+using ConferenceBooking.Services.FeedbackAPI.Service.IService;
 using ConferenceBooking.Services.FeedbackAPI.Services;
+using ConferenceBooking.Services.FeedbackAPI.Services.IService;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +26,7 @@ builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<IFeedbackConfigurationService, FeedbackConfigurationService>();
+builder.Services.AddScoped<IFeedbackMonitorAllocationService, FeedbackMonitorAllocationService>();
 
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
