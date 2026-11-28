@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using System.Security.Claims;
-using ConferenceBooking.Services.FeedbackAPI.Services.IService;
+using ConferenceBooking.Services.FeedbackAPI.Service.IService;
 
 namespace ConferenceBooking.Services.FeedbackAPI.Services
 {

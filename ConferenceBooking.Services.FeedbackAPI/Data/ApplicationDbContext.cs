@@ -34,6 +34,9 @@ public class ApplicationDbContext : DbContext
     public DbSet<FeedbackAuditLog> FeedbackAuditLogs =>
         Set<FeedbackAuditLog>();
 
+    public DbSet<UserProfile> UserProfiles =>
+    Set<UserProfile>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -319,6 +322,16 @@ public class ApplicationDbContext : DbContext
                 x.ActionByUserId,
                 x.ActionAtUtc
             }).HasDatabaseName("IX_Feedback_AuditLog_User");
+        });
+
+        modelBuilder.Entity<UserProfile>(entity =>
+        {
+            entity.ToTable("Tbl_UserProfile");
+
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.RowVersion)
+                .IsRowVersion();
         });
     }
 }

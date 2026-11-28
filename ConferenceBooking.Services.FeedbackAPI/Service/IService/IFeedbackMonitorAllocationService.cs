@@ -1,6 +1,6 @@
 ﻿using ConferenceBooking.Services.FeedbackAPI.Models.Dto;
 
-namespace ConferenceBooking.Services.FeedbackAPI.Services.IService
+namespace ConferenceBooking.Services.FeedbackAPI.Service.IService
 {
     public interface IFeedbackMonitorAllocationService
     {

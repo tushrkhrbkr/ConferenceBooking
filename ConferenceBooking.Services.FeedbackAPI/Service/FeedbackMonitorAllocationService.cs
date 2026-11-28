@@ -1,10 +1,10 @@
 ﻿using ConferenceBooking.Services.FeedbackAPI.Data;
 using ConferenceBooking.Services.FeedbackAPI.Models;
 using ConferenceBooking.Services.FeedbackAPI.Models.Dto;
-using ConferenceBooking.Services.FeedbackAPI.Services.IService;
+using ConferenceBooking.Services.FeedbackAPI.Service.IService;
 using Microsoft.EntityFrameworkCore;
 
-namespace ConferenceBooking.Services.FeedbackAPI.Services
+namespace ConferenceBooking.Services.FeedbackAPI.Service
 {
     public class FeedbackMonitorAllocationService
         : IFeedbackMonitorAllocationService
