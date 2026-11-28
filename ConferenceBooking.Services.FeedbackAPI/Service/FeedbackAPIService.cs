@@ -1,4 +1,6 @@
-﻿using ConferenceBooking.Services.FeedbackAPI.Data;
+﻿using System.Text.Json;
+using ConferenceBooking.Services.FeedbackAPI.Data;
+using ConferenceBooking.Services.FeedbackAPI.Models;
 using ConferenceBooking.Services.FeedbackAPI.Models.Dto;
 using ConferenceBooking.Services.FeedbackAPI.Service.IService;
 using Microsoft.EntityFrameworkCore;
@@ -9,19 +11,22 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
     {
         private readonly ApplicationDbContext _db;
         private readonly ILogger<FeedbackAPIService> _logger;
-        private readonly ResponseDto response;
+        private readonly ICurrentUserService _currentUser;
 
         public FeedbackAPIService(
             ApplicationDbContext db,
-            ILogger<FeedbackAPIService> logger)
+            ILogger<FeedbackAPIService> logger,
+            ICurrentUserService currentUser)
         {
             _db = db;
             _logger = logger;
-            response = new ResponseDto();
+            _currentUser = currentUser;
         }
 
         public async Task<ResponseDto> GetActiveUsersAsync()
         {
+            var response = new ResponseDto();
+
             try
             {
                 var now = DateTime.UtcNow;
@@ -66,10 +71,225 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     "Error retrieving active Feedback users.");
 
                 response.IsSuccess = false;
-                response.Message = "Unable to retrieve active users.";
+                response.Message =
+                    "Unable to retrieve active users.";
                 response.StatusCode = 500;
-
             }
+
+            return response;
+        }
+
+        public async Task<ResponseDto> CreateSubmissionAsync(
+            FeedbackSubmissionCreateDto request)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                var userId = _currentUser.UserId;
+
+                if (string.IsNullOrWhiteSpace(userId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                if (request == null ||
+                    request.FeedbackApplicationId <= 0 ||
+                    string.IsNullOrWhiteSpace(request.Subject) ||
+                    string.IsNullOrWhiteSpace(request.Description))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Application, subject and description are required.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var subject = request.Subject.Trim();
+                var description = request.Description.Trim();
+
+                if (subject.Length > 250)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Subject cannot exceed 250 characters.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                if (description.Length == 0)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Feedback description is required.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var userExists = await _db.UserProfiles
+                    .AnyAsync(x =>
+                        x.UserId == userId &&
+                        x.IsActive);
+
+                if (!userExists)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Active user profile not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                var application = await _db.FeedbackApplications
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(x =>
+                        x.FeedbackApplicationId ==
+                            request.FeedbackApplicationId &&
+                        x.IsActive);
+
+                if (application == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Active Feedback application not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                FeedbackModule? module = null;
+
+                if (request.FeedbackModuleId.HasValue)
+                {
+                    module = await _db.FeedbackModules
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(x =>
+                            x.FeedbackModuleId ==
+                                request.FeedbackModuleId.Value &&
+                            x.FeedbackApplicationId ==
+                                request.FeedbackApplicationId &&
+                            x.IsActive);
+
+                    if (module == null)
+                    {
+                        response.IsSuccess = false;
+                        response.Message =
+                            "Active Feedback module not found in the selected application.";
+                        response.StatusCode = 404;
+                        return response;
+                    }
+                }
+
+                var now = DateTime.UtcNow;
+
+                var feedbackNumber =
+                    $"FB-{now:yyyyMMdd}-{Guid.NewGuid():N}"[..21];
+
+                await using var transaction =
+                    await _db.Database.BeginTransactionAsync();
+
+                var submission = new FeedbackSubmission
+                {
+                    FeedbackNumber = feedbackNumber,
+                    FeedbackApplicationId =
+                        request.FeedbackApplicationId,
+                    FeedbackModuleId = request.FeedbackModuleId,
+                    Subject = subject,
+                    Description = description,
+                    SubmittedByUserId = userId,
+                    SubmittedAtUtc = now,
+                    CurrentStatus = "Open",
+                    IsActive = true
+                };
+
+                _db.FeedbackSubmissions.Add(submission);
+
+                await _db.SaveChangesAsync();
+
+                var statusHistory = new FeedbackStatusHistory
+                {
+                    FeedbackSubmissionId =
+                        submission.FeedbackSubmissionId,
+                    PreviousStatus = null,
+                    NewStatus = "Open",
+                    ActionRemarks = "Feedback submitted.",
+                    ActionByUserId = userId,
+                    ActionAtUtc = now
+                };
+
+                _db.FeedbackStatusHistories.Add(statusHistory);
+
+                var auditLog = new FeedbackAuditLog
+                {
+                    EntityName = "FeedbackSubmission",
+                    EntityId =
+                        submission.FeedbackSubmissionId.ToString(),
+                    ActionType = "CREATE",
+                    OldValuesJson = null,
+                    NewValuesJson = JsonSerializer.Serialize(new
+                    {
+                        submission.FeedbackNumber,
+                        submission.FeedbackApplicationId,
+                        submission.FeedbackModuleId,
+                        submission.Subject,
+                        submission.CurrentStatus
+                    }),
+                    ActionByUserId = userId,
+                    ActionAtUtc = now
+                };
+
+                _db.FeedbackAuditLogs.Add(auditLog);
+
+                await _db.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+
+                response.Result = new FeedbackSubmissionDto
+                {
+                    FeedbackSubmissionId =
+                        submission.FeedbackSubmissionId,
+
+                    FeedbackNumber = submission.FeedbackNumber,
+
+                    FeedbackApplicationId =
+                        submission.FeedbackApplicationId,
+
+                    ApplicationName = application.ApplicationName,
+
+                    FeedbackModuleId = submission.FeedbackModuleId,
+
+                    ModuleName = module?.ModuleName,
+
+                    Subject = submission.Subject,
+
+                    Description = submission.Description,
+
+                    SubmittedByUserId =
+                        submission.SubmittedByUserId,
+
+                    SubmittedAtUtc = submission.SubmittedAtUtc,
+
+                    CurrentStatus = submission.CurrentStatus
+                };
+
+                response.Message =
+                    "Feedback submitted successfully.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error creating Feedback submission.");
+
+                response.IsSuccess = false;
+                response.Message =
+                    "An error occurred while submitting feedback.";
+                response.StatusCode = 500;
+            }
+
             return response;
         }
     }

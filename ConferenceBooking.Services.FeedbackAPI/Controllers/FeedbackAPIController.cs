@@ -1,4 +1,6 @@
-﻿using ConferenceBooking.Services.FeedbackAPI.Service.IService;
+﻿
+using ConferenceBooking.Services.FeedbackAPI.Models.Dto;
+using ConferenceBooking.Services.FeedbackAPI.Service.IService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,7 +8,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
 {
     [Route("api/feedback")]
     [ApiController]
-    [Authorize(Policy = "FeedbackAdmin")]
+    [Authorize]
     public class FeedbackAPIController : ControllerBase
     {
         private readonly IFeedbackAPIService _service;
@@ -18,9 +20,20 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
         }
 
         [HttpGet("users")]
+        [Authorize(Policy = "FeedbackAdmin")]
         public async Task<IActionResult> GetActiveUsers()
         {
             var result = await _service.GetActiveUsersAsync();
+
+            return StatusCode(result.StatusCode, result);
+        }
+
+        [HttpPost("submissions")]
+        [Authorize(Policy = "AuthenticatedUser")]
+        public async Task<IActionResult> CreateSubmission(
+            [FromBody] FeedbackSubmissionCreateDto request)
+        {
+            var result = await _service.CreateSubmissionAsync(request);
 
             return StatusCode(result.StatusCode, result);
         }
