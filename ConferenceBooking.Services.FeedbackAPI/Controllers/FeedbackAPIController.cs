@@ -1,4 +1,5 @@
-﻿using ConferenceBooking.Services.FeedbackAPI.Service.IService;
+﻿using ConferenceBooking.Services.AuthAPI.Service.IService;
+using ConferenceBooking.Services.FeedbackAPI.Service.IService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,6 +11,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
     public class FeedbackAPIController : ControllerBase
     {
         private readonly IFeedbackAPIService _service;
+        private readonly IAuthService _authService;
 
         public FeedbackAPIController(
             IFeedbackAPIService service)
