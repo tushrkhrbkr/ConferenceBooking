@@ -12,6 +12,7 @@ public class FeedbackSubmission
     public string SubmittedByUserId { get; set; } = string.Empty;
     public DateTime SubmittedAtUtc { get; set; }
     public string CurrentStatus { get; set; } = "Open";
+    public string? FeedbackCategory { get; set; }
     public string? ResolvedByUserId { get; set; }
     public DateTime? ResolvedAtUtc { get; set; }
     public bool IsActive { get; set; } = true;

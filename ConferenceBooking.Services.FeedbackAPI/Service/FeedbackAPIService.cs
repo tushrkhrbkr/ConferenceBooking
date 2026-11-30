@@ -349,7 +349,9 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
                          SubmittedAtUtc = submission.SubmittedAtUtc,
 
-                         CurrentStatus = submission.CurrentStatus
+                         CurrentStatus = submission.CurrentStatus,
+
+                         FeedbackCategory = submission.FeedbackCategory
                      })
                     .ToListAsync();
 
@@ -437,7 +439,9 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
                          SubmittedAtUtc = item.SubmittedAtUtc,
 
-                         CurrentStatus = item.CurrentStatus
+                         CurrentStatus = item.CurrentStatus,
+
+                         FeedbackCategory = item.FeedbackCategory
                      })
                     .FirstOrDefaultAsync();
 
@@ -596,7 +600,9 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
                         SubmittedAtUtc = submission.SubmittedAtUtc,
 
-                        CurrentStatus = submission.CurrentStatus
+                        CurrentStatus = submission.CurrentStatus,
+
+                        FeedbackCategory = submission.FeedbackCategory
                     };
 
                 // SubAdminF can monitor only currently allocated applications.
@@ -669,6 +675,392 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                 response.IsSuccess = false;
                 response.Message =
                     "Unable to retrieve Feedback monitoring submissions.";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
+
+        public async Task<ResponseDto> UpdateSubmissionWorkflowAsync(
+    long feedbackSubmissionId,
+    FeedbackSubmissionWorkflowUpdateDto request)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                var userId = _currentUser.UserId;
+
+                if (string.IsNullOrWhiteSpace(userId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                var isAdmin = _currentUser.IsInRole("AdminF");
+                var isSubAdmin = _currentUser.IsInRole("SubAdminF");
+
+                if (!isAdmin && !isSubAdmin)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "You are not authorized to update Feedback submissions.";
+                    response.StatusCode = 403;
+                    return response;
+                }
+
+                if (feedbackSubmissionId <= 0 || request == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Invalid Feedback submission or request.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var hasStatusUpdate =
+                    !string.IsNullOrWhiteSpace(request.NewStatus);
+
+                var hasCategoryUpdate =
+                    !string.IsNullOrWhiteSpace(request.FeedbackCategory);
+
+                if (!hasStatusUpdate && !hasCategoryUpdate)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Provide a new status or Feedback classification.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                if (hasStatusUpdate)
+                {
+                    var allowedStatuses = new[]
+                    {
+                "Open",
+                "Stashed",
+                "Resolved",
+                "Trash"
+            };
+
+                    if (!allowedStatuses.Contains(
+                        request.NewStatus!.Trim(),
+                        StringComparer.OrdinalIgnoreCase))
+                    {
+                        response.IsSuccess = false;
+                        response.Message =
+                            "Invalid Feedback status.";
+                        response.StatusCode = 400;
+                        return response;
+                    }
+                }
+
+                if (hasCategoryUpdate)
+                {
+                    var allowedCategories = new[]
+                    {
+                "Troubleshooting",
+                "FeatureUpgrade"
+            };
+
+                    if (!allowedCategories.Contains(
+                        request.FeedbackCategory!.Trim(),
+                        StringComparer.OrdinalIgnoreCase))
+                    {
+                        response.IsSuccess = false;
+                        response.Message =
+                            "Invalid Feedback classification. Allowed values are Troubleshooting and FeatureUpgrade.";
+                        response.StatusCode = 400;
+                        return response;
+                    }
+                }
+
+                if (request.ActionRemarks != null &&
+                    request.ActionRemarks.Trim().Length > 1000)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Action remarks cannot exceed 1000 characters.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var submission = await _db.FeedbackSubmissions
+                    .FirstOrDefaultAsync(x =>
+                        x.FeedbackSubmissionId == feedbackSubmissionId &&
+                        x.IsActive);
+
+                if (submission == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Feedback submission not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                // SubAdminF can update only submissions belonging
+                // to applications currently allocated to that SubAdmin.
+                if (!isAdmin)
+                {
+                    var now = DateTime.UtcNow;
+
+                    var hasAllocation =
+                        await _db.FeedbackApplicationMonitorAllocations
+                            .AnyAsync(allocation =>
+                                allocation.SubAdminUserId == userId &&
+                                allocation.FeedbackApplicationId ==
+                                    submission.FeedbackApplicationId &&
+                                allocation.IsActive &&
+                                allocation.EffectiveFromUtc <= now &&
+                                (!allocation.EffectiveToUtc.HasValue ||
+                                 allocation.EffectiveToUtc.Value > now));
+
+                    if (!hasAllocation)
+                    {
+                        response.IsSuccess = false;
+                        response.Message =
+                            "You are not allocated to monitor this Feedback application.";
+                        response.StatusCode = 403;
+                        return response;
+                    }
+                }
+
+                var nowUtc = DateTime.UtcNow;
+
+                var oldStatus = submission.CurrentStatus;
+                var oldCategory = submission.FeedbackCategory;
+
+                string? newStatus = null;
+                string? newCategory = null;
+
+                var statusChanged = false;
+                var categoryChanged = false;
+
+                if (hasStatusUpdate)
+                {
+                    newStatus = request.NewStatus!.Trim();
+
+                    // Normalize the status values.
+                    newStatus = new[]
+                    {
+                "Open",
+                "Stashed",
+                "Resolved",
+                "Trash"
+            }.First(x =>
+                x.Equals(
+                    newStatus,
+                    StringComparison.OrdinalIgnoreCase));
+
+                    if (newStatus == oldStatus)
+                    {
+                        response.IsSuccess = false;
+                        response.Message =
+                            "The submission already has the requested status.";
+                        response.StatusCode = 400;
+                        return response;
+                    }
+
+                    var allowedTransitions =
+                        oldStatus switch
+                        {
+                            "Open" => new[]
+                            {
+                        "Stashed",
+                        "Resolved",
+                        "Trash"
+                            },
+
+                            "Stashed" => new[]
+                            {
+                        "Open",
+                        "Resolved",
+                        "Trash"
+                            },
+
+                            _ => Array.Empty<string>()
+                        };
+
+                    if (!allowedTransitions.Contains(newStatus))
+                    {
+                        response.IsSuccess = false;
+                        response.Message =
+                            $"Status cannot be changed from {oldStatus} to {newStatus}.";
+                        response.StatusCode = 400;
+                        return response;
+                    }
+
+                    statusChanged = true;
+                }
+
+                if (hasCategoryUpdate)
+                {
+                    newCategory = request.FeedbackCategory!.Trim();
+
+                    newCategory = new[]
+                    {
+                "Troubleshooting",
+                "FeatureUpgrade"
+            }.First(x =>
+                x.Equals(
+                    newCategory,
+                    StringComparison.OrdinalIgnoreCase));
+
+                    if (newCategory == oldCategory)
+                    {
+                        newCategory = null;
+                    }
+                    else
+                    {
+                        categoryChanged = true;
+                    }
+                }
+
+                if (!statusChanged && !categoryChanged)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "No changes were found in the submitted workflow request.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                await using var transaction =
+                    await _db.Database.BeginTransactionAsync();
+
+                if (statusChanged)
+                {
+                    submission.CurrentStatus = newStatus!;
+
+                    if (newStatus == "Resolved")
+                    {
+                        submission.ResolvedByUserId = userId;
+                        submission.ResolvedAtUtc = nowUtc;
+                    }
+                    else
+                    {
+                        submission.ResolvedByUserId = null;
+                        submission.ResolvedAtUtc = null;
+                    }
+
+                    var statusHistory = new FeedbackStatusHistory
+                    {
+                        FeedbackSubmissionId =
+                            submission.FeedbackSubmissionId,
+
+                        PreviousStatus = oldStatus,
+
+                        NewStatus = newStatus!,
+
+                        ActionRemarks =
+                            string.IsNullOrWhiteSpace(request.ActionRemarks)
+                                ? null
+                                : request.ActionRemarks.Trim(),
+
+                        ActionByUserId = userId,
+                        ActionAtUtc = nowUtc
+                    };
+
+                    _db.FeedbackStatusHistories.Add(statusHistory);
+
+                    var statusAudit = new FeedbackAuditLog
+                    {
+                        EntityName = "FeedbackSubmission",
+                        EntityId =
+                            submission.FeedbackSubmissionId.ToString(),
+
+                        ActionType = "STATUS_UPDATE",
+
+                        OldValuesJson = JsonSerializer.Serialize(new
+                        {
+                            CurrentStatus = oldStatus
+                        }),
+
+                        NewValuesJson = JsonSerializer.Serialize(new
+                        {
+                            CurrentStatus = newStatus,
+                            ActionRemarks = request.ActionRemarks
+                        }),
+
+                        ActionByUserId = userId,
+                        ActionAtUtc = nowUtc
+                    };
+
+                    _db.FeedbackAuditLogs.Add(statusAudit);
+                }
+
+                if (categoryChanged)
+                {
+                    submission.FeedbackCategory = newCategory;
+
+                    var categoryAudit = new FeedbackAuditLog
+                    {
+                        EntityName = "FeedbackSubmission",
+                        EntityId =
+                            submission.FeedbackSubmissionId.ToString(),
+
+                        ActionType = "CATEGORY_UPDATE",
+
+                        OldValuesJson = JsonSerializer.Serialize(new
+                        {
+                            FeedbackCategory = oldCategory
+                        }),
+
+                        NewValuesJson = JsonSerializer.Serialize(new
+                        {
+                            FeedbackCategory = newCategory
+                        }),
+
+                        ActionByUserId = userId,
+                        ActionAtUtc = nowUtc
+                    };
+
+                    _db.FeedbackAuditLogs.Add(categoryAudit);
+                }
+
+                await _db.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+
+                response.Result = new
+                {
+                    submission.FeedbackSubmissionId,
+                    submission.FeedbackNumber,
+                    submission.CurrentStatus,
+                    submission.FeedbackCategory,
+                    submission.ResolvedByUserId,
+                    submission.ResolvedAtUtc
+                };
+
+                response.Message =
+                    "Feedback workflow updated successfully.";
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Concurrency conflict updating Feedback submission {SubmissionId}.",
+                    feedbackSubmissionId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    "This Feedback submission was modified by another user. Refresh the submission and try again.";
+                response.StatusCode = 409;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error updating Feedback workflow for submission {SubmissionId}.",
+                    feedbackSubmissionId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    "Unable to update the Feedback workflow.";
                 response.StatusCode = 500;
             }
 

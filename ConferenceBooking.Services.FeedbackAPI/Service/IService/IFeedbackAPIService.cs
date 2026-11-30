@@ -19,6 +19,8 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service.IService
     int pageNumber,
     int pageSize);
 
-
+        Task<ResponseDto> UpdateSubmissionWorkflowAsync(
+    long feedbackSubmissionId,
+    FeedbackSubmissionWorkflowUpdateDto request);
     }
 }

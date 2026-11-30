@@ -57,5 +57,35 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
 
             return StatusCode(result.StatusCode, result);
         }
+
+        [HttpGet("monitor/submissions")]
+        [Authorize(Policy = "FeedbackAccess")]
+        public async Task<IActionResult> GetMonitorSubmissions(
+    [FromQuery] int? feedbackApplicationId = null,
+    [FromQuery] string? status = null,
+    [FromQuery] int pageNumber = 1,
+    [FromQuery] int pageSize = 20)
+        {
+            var result = await _service.GetMonitorSubmissionsAsync(
+                feedbackApplicationId,
+                status,
+                pageNumber,
+                pageSize);
+
+            return StatusCode(result.StatusCode, result);
+        }
+
+        [HttpPut("monitor/submissions/{feedbackSubmissionId:long}/workflow")]
+        [Authorize(Policy = "FeedbackAccess")]
+        public async Task<IActionResult> UpdateSubmissionWorkflow(
+    long feedbackSubmissionId,
+    [FromBody] FeedbackSubmissionWorkflowUpdateDto request)
+        {
+            var result = await _service.UpdateSubmissionWorkflowAsync(
+                feedbackSubmissionId,
+                request);
+
+            return StatusCode(result.StatusCode, result);
+        }
     }
 }

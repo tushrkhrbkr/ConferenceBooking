@@ -180,6 +180,9 @@ public class ApplicationDbContext : DbContext
                 .HasDefaultValue("Open")
                 .IsRequired();
 
+            entity.Property(x => x.FeedbackCategory)
+                .HasMaxLength(30);
+
             entity.Property(x => x.ResolvedByUserId)
                 .HasMaxLength(450);
 

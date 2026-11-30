@@ -23,5 +23,7 @@
         public DateTime SubmittedAtUtc { get; set; }
 
         public string CurrentStatus { get; set; } = string.Empty;
+
+        public string? FeedbackCategory { get; set; }
     }
 }
