@@ -6,6 +6,7 @@ using ConferenceBooking.Services.UpDownload.Models.Dto;
 using ConferenceBooking.Services.UpDownload.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace ConferenceBooking.Services.UpDownload.Controllers
@@ -341,9 +342,7 @@ namespace ConferenceBooking.Services.UpDownload.Controllers
 
         [HttpGet]
         [Route("GetFeedbackDocumentMetadata/{referenceid:long}")]
-        public ActionResult<ResponseDto> GetFeedbackDocumentMetadata(
-    long referenceid,
-    [FromQuery] string? referenceTable)
+        public ActionResult<ResponseDto> GetFeedbackDocumentMetadata(long referenceid)
         {
             var response = new ResponseDto();
 
@@ -353,26 +352,13 @@ namespace ConferenceBooking.Services.UpDownload.Controllers
                 {
                     response.IsSuccess = false;
                     response.Message = "Invalid reference ID.";
-                    return BadRequest(response);
-                }
-
-                if (string.IsNullOrWhiteSpace(referenceTable))
-                {
-                    response.IsSuccess = false;
-                    response.Message = "Reference table is required.";
-                    return BadRequest(response);
-                }
-
-                if (referenceTable.Length > 128)
-                {
-                    response.IsSuccess = false;
-                    response.Message = "Reference table name cannot exceed 128 characters.";
+                    response.StatusCode = 400;
                     return BadRequest(response);
                 }
 
                 var documents = _db.Tbl_Feedback_DocumentRepository
-                    .Where(x =>
-                        x.ReferenceID == referenceid)
+                    .AsNoTracking()
+                    .Where(x => x.ReferenceID == referenceid)
                     .OrderByDescending(x => x.UploadedOn)
                     .Select(x => new
                     {
@@ -395,12 +381,14 @@ namespace ConferenceBooking.Services.UpDownload.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex,
+                _logger.LogError(
+                    ex,
                     "Error retrieving feedback document metadata for ReferenceID {ReferenceID}",
                     referenceid);
 
                 response.IsSuccess = false;
                 response.Message = "An error occurred while retrieving feedback document metadata.";
+                response.StatusCode = 500;
 
                 return StatusCode(500, response);
             }
