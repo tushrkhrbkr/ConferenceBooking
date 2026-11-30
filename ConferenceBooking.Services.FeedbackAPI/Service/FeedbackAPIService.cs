@@ -469,5 +469,210 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
             return response;
         }
+
+        public async Task<ResponseDto> GetMonitorSubmissionsAsync(
+    int? feedbackApplicationId,
+    string? status,
+    int pageNumber,
+    int pageSize)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                var userId = _currentUser.UserId;
+
+                if (string.IsNullOrWhiteSpace(userId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                var isAdmin = _currentUser.IsInRole("AdminF");
+                var isSubAdmin = _currentUser.IsInRole("SubAdminF");
+
+                if (!isAdmin && !isSubAdmin)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "You are not authorized to monitor Feedback submissions.";
+                    response.StatusCode = 403;
+                    return response;
+                }
+
+                if (feedbackApplicationId.HasValue &&
+                    feedbackApplicationId.Value <= 0)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Invalid Feedback application ID.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                if (pageNumber < 1 || pageSize < 1 || pageSize > 100)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Page number must be positive and page size must be between 1 and 100.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var allowedStatuses = new[]
+                {
+            "Open",
+            "Stashed",
+            "Resolved",
+            "Trash"
+        };
+
+                if (!string.IsNullOrWhiteSpace(status) &&
+                    !allowedStatuses.Contains(
+                        status.Trim(),
+                        StringComparer.OrdinalIgnoreCase))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Invalid Feedback status.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var query =
+                    from submission in _db.FeedbackSubmissions.AsNoTracking()
+
+                    join application in _db.FeedbackApplications.AsNoTracking()
+                        on submission.FeedbackApplicationId
+                        equals application.FeedbackApplicationId
+
+                    join module in _db.FeedbackModules.AsNoTracking()
+                        on submission.FeedbackModuleId
+                        equals (int?)module.FeedbackModuleId into moduleGroup
+
+                    from module in moduleGroup.DefaultIfEmpty()
+
+                    join user in _db.UserProfiles.AsNoTracking()
+                        on submission.SubmittedByUserId
+                        equals user.UserId
+
+                    where submission.IsActive
+
+                    select new FeedbackMonitorSubmissionDto
+                    {
+                        FeedbackSubmissionId =
+                            submission.FeedbackSubmissionId,
+
+                        FeedbackNumber = submission.FeedbackNumber,
+
+                        FeedbackApplicationId =
+                            submission.FeedbackApplicationId,
+
+                        ApplicationName = application.ApplicationName,
+
+                        FeedbackModuleId = submission.FeedbackModuleId,
+
+                        ModuleName = module != null
+                            ? module.ModuleName
+                            : null,
+
+                        Subject = submission.Subject,
+
+                        Description = submission.Description,
+
+                        SubmittedByUserId =
+                            submission.SubmittedByUserId,
+
+                        SubmittedByName = user.DisplayName,
+
+                        Designation = user.Designation,
+
+                        EmailAddress = user.EmailAddress,
+
+                        MobileNumber = user.MobileNumber,
+
+                        SubmittedAtUtc = submission.SubmittedAtUtc,
+
+                        CurrentStatus = submission.CurrentStatus
+                    };
+
+                // SubAdminF can monitor only currently allocated applications.
+                if (!isAdmin)
+                {
+                    var now = DateTime.UtcNow;
+
+                    var allocatedApplicationIds =
+                        _db.FeedbackApplicationMonitorAllocations
+                            .AsNoTracking()
+                            .Where(allocation =>
+                                allocation.SubAdminUserId == userId &&
+                                allocation.IsActive &&
+                                allocation.EffectiveFromUtc <= now &&
+                                (!allocation.EffectiveToUtc.HasValue ||
+                                 allocation.EffectiveToUtc.Value > now))
+                            .Select(allocation =>
+                                allocation.FeedbackApplicationId);
+
+                    query = query.Where(submission =>
+                        allocatedApplicationIds.Contains(
+                            submission.FeedbackApplicationId));
+                }
+
+                if (feedbackApplicationId.HasValue)
+                {
+                    query = query.Where(submission =>
+                        submission.FeedbackApplicationId ==
+                        feedbackApplicationId.Value);
+                }
+
+                if (!string.IsNullOrWhiteSpace(status))
+                {
+                    var selectedStatus = status.Trim();
+
+                    query = query.Where(submission =>
+                        submission.CurrentStatus == selectedStatus);
+                }
+
+                var totalCount = await query.CountAsync();
+
+                var submissions = await query
+                    .OrderByDescending(submission =>
+                        submission.SubmittedAtUtc)
+                    .ThenByDescending(submission =>
+                        submission.FeedbackSubmissionId)
+                    .Skip((pageNumber - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToListAsync();
+
+                response.Result = new
+                {
+                    TotalCount = totalCount,
+                    PageNumber = pageNumber,
+                    PageSize = pageSize,
+                    TotalPages = (int)Math.Ceiling(
+                        totalCount / (double)pageSize),
+                    Submissions = submissions
+                };
+
+                response.Message =
+                    "Feedback monitoring submissions retrieved successfully.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error retrieving Feedback monitoring submissions.");
+
+                response.IsSuccess = false;
+                response.Message =
+                    "Unable to retrieve Feedback monitoring submissions.";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
     }
 }
