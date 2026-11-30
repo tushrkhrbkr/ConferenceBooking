@@ -292,5 +292,182 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
             return response;
         }
+
+        public async Task<ResponseDto> GetMySubmissionsAsync()
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                var userId = _currentUser.UserId;
+
+                if (string.IsNullOrWhiteSpace(userId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                var submissions = await
+                    (from submission in _db.FeedbackSubmissions.AsNoTracking()
+                     join application in _db.FeedbackApplications.AsNoTracking()
+                         on submission.FeedbackApplicationId
+                         equals application.FeedbackApplicationId
+                     join module in _db.FeedbackModules.AsNoTracking()
+                         on submission.FeedbackModuleId
+                         equals (int?)module.FeedbackModuleId into moduleGroup
+                     from module in moduleGroup.DefaultIfEmpty()
+                     where submission.SubmittedByUserId == userId
+                           && submission.IsActive
+                     orderby submission.SubmittedAtUtc descending
+                     select new FeedbackSubmissionDto
+                     {
+                         FeedbackSubmissionId =
+                             submission.FeedbackSubmissionId,
+
+                         FeedbackNumber = submission.FeedbackNumber,
+
+                         FeedbackApplicationId =
+                             submission.FeedbackApplicationId,
+
+                         ApplicationName = application.ApplicationName,
+
+                         FeedbackModuleId = submission.FeedbackModuleId,
+
+                         ModuleName = module != null
+                             ? module.ModuleName
+                             : null,
+
+                         Subject = submission.Subject,
+
+                         Description = submission.Description,
+
+                         SubmittedByUserId =
+                             submission.SubmittedByUserId,
+
+                         SubmittedAtUtc = submission.SubmittedAtUtc,
+
+                         CurrentStatus = submission.CurrentStatus
+                     })
+                    .ToListAsync();
+
+                response.Result = submissions;
+                response.Message =
+                    "Your Feedback submissions retrieved successfully.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error retrieving Feedback submissions for the logged-in user.");
+
+                response.IsSuccess = false;
+                response.Message =
+                    "Unable to retrieve your Feedback submissions.";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
+
+        public async Task<ResponseDto> GetMySubmissionByIdAsync(
+    long feedbackSubmissionId)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                var userId = _currentUser.UserId;
+
+                if (string.IsNullOrWhiteSpace(userId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                if (feedbackSubmissionId <= 0)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Invalid Feedback submission ID.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var submission = await
+                    (from item in _db.FeedbackSubmissions.AsNoTracking()
+                     join application in _db.FeedbackApplications.AsNoTracking()
+                         on item.FeedbackApplicationId
+                         equals application.FeedbackApplicationId
+                     join module in _db.FeedbackModules.AsNoTracking()
+                         on item.FeedbackModuleId
+                         equals (int?)module.FeedbackModuleId into moduleGroup
+                     from module in moduleGroup.DefaultIfEmpty()
+                     where item.FeedbackSubmissionId == feedbackSubmissionId
+                           && item.SubmittedByUserId == userId
+                           && item.IsActive
+                     select new FeedbackSubmissionDto
+                     {
+                         FeedbackSubmissionId =
+                             item.FeedbackSubmissionId,
+
+                         FeedbackNumber = item.FeedbackNumber,
+
+                         FeedbackApplicationId =
+                             item.FeedbackApplicationId,
+
+                         ApplicationName = application.ApplicationName,
+
+                         FeedbackModuleId = item.FeedbackModuleId,
+
+                         ModuleName = module != null
+                             ? module.ModuleName
+                             : null,
+
+                         Subject = item.Subject,
+
+                         Description = item.Description,
+
+                         SubmittedByUserId = item.SubmittedByUserId,
+
+                         SubmittedAtUtc = item.SubmittedAtUtc,
+
+                         CurrentStatus = item.CurrentStatus
+                     })
+                    .FirstOrDefaultAsync();
+
+                if (submission == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Feedback submission not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                response.Result = submission;
+                response.Message =
+                    "Feedback submission retrieved successfully.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error retrieving Feedback submission {SubmissionId}.",
+                    feedbackSubmissionId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    "Unable to retrieve the Feedback submission.";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
     }
 }

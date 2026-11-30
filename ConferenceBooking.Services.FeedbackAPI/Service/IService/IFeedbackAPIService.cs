@@ -8,5 +8,9 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service.IService
 
         Task<ResponseDto> CreateSubmissionAsync(
             FeedbackSubmissionCreateDto request);
+
+        Task<ResponseDto> GetMySubmissionsAsync();
+
+        Task<ResponseDto> GetMySubmissionByIdAsync(long feedbackSubmissionId);
     }
 }
