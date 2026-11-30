@@ -22,5 +22,8 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service.IService
         Task<ResponseDto> UpdateSubmissionWorkflowAsync(
     long feedbackSubmissionId,
     FeedbackSubmissionWorkflowUpdateDto request);
+
+        Task<ResponseDto> GetSubmissionHistoryAsync(
+    long feedbackSubmissionId);
     }
 }

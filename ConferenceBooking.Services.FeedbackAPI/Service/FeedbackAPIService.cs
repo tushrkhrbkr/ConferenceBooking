@@ -1066,5 +1066,167 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
             return response;
         }
+
+        public async Task<ResponseDto> GetSubmissionHistoryAsync(
+    long feedbackSubmissionId)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                var userId = _currentUser.UserId;
+
+                if (string.IsNullOrWhiteSpace(userId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                if (feedbackSubmissionId <= 0)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Invalid Feedback submission ID.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var submission = await _db.FeedbackSubmissions
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(x =>
+                        x.FeedbackSubmissionId == feedbackSubmissionId &&
+                        x.IsActive);
+
+                if (submission == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Feedback submission not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                var isAdmin = _currentUser.IsInRole("AdminF");
+                var isSubAdmin = _currentUser.IsInRole("SubAdminF");
+
+                var isOwner = submission.SubmittedByUserId == userId;
+
+                if (!isAdmin && !isSubAdmin && !isOwner)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "You are not authorized to view this Feedback history.";
+                    response.StatusCode = 403;
+                    return response;
+                }
+
+                // A SubAdmin viewing another user's submission
+                // must have a current allocation for its application.
+                if (isSubAdmin && !isAdmin && !isOwner)
+                {
+                    var now = DateTime.UtcNow;
+
+                    var hasAllocation =
+                        await _db.FeedbackApplicationMonitorAllocations
+                            .AsNoTracking()
+                            .AnyAsync(allocation =>
+                                allocation.SubAdminUserId == userId &&
+                                allocation.FeedbackApplicationId ==
+                                    submission.FeedbackApplicationId &&
+                                allocation.IsActive &&
+                                allocation.EffectiveFromUtc <= now &&
+                                (!allocation.EffectiveToUtc.HasValue ||
+                                 allocation.EffectiveToUtc.Value > now));
+
+                    if (!hasAllocation)
+                    {
+                        response.IsSuccess = false;
+                        response.Message =
+                            "You are not allocated to monitor this Feedback application.";
+                        response.StatusCode = 403;
+                        return response;
+                    }
+                }
+
+                var statusHistory = await _db.FeedbackStatusHistories
+                    .AsNoTracking()
+                    .Where(x =>
+                        x.FeedbackSubmissionId == feedbackSubmissionId)
+                    .OrderByDescending(x => x.ActionAtUtc)
+                    .ThenByDescending(x => x.FeedbackStatusHistoryId)
+                    .Select(x => new FeedbackStatusHistoryItemDto
+                    {
+                        FeedbackStatusHistoryId =
+                            x.FeedbackStatusHistoryId,
+
+                        PreviousStatus = x.PreviousStatus,
+
+                        NewStatus = x.NewStatus,
+
+                        ActionRemarks = x.ActionRemarks,
+
+                        ActionByUserId = x.ActionByUserId,
+
+                        ActionAtUtc = x.ActionAtUtc
+                    })
+                    .ToListAsync();
+
+                var auditHistory = await _db.FeedbackAuditLogs
+                    .AsNoTracking()
+                    .Where(x =>
+                        x.EntityName == "FeedbackSubmission" &&
+                        x.EntityId == feedbackSubmissionId.ToString())
+                    .OrderByDescending(x => x.ActionAtUtc)
+                    .ThenByDescending(x => x.FeedbackAuditLogId)
+                    .Select(x => new FeedbackAuditHistoryItemDto
+                    {
+                        FeedbackAuditLogId =
+                            x.FeedbackAuditLogId,
+
+                        ActionType = x.ActionType,
+
+                        OldValuesJson = x.OldValuesJson,
+
+                        NewValuesJson = x.NewValuesJson,
+
+                        ActionByUserId = x.ActionByUserId,
+
+                        ActionAtUtc = x.ActionAtUtc
+                    })
+                    .ToListAsync();
+
+                response.Result = new FeedbackSubmissionHistoryDto
+                {
+                    FeedbackSubmissionId =
+                        submission.FeedbackSubmissionId,
+
+                    FeedbackNumber = submission.FeedbackNumber,
+
+                    StatusHistory = statusHistory,
+
+                    AuditHistory = auditHistory
+                };
+
+                response.Message =
+                    "Feedback submission history retrieved successfully.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error retrieving Feedback history for submission {SubmissionId}.",
+                    feedbackSubmissionId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    "Unable to retrieve Feedback submission history.";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
     }
 }

@@ -87,5 +87,16 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
 
             return StatusCode(result.StatusCode, result);
         }
+
+        [HttpGet("submissions/{feedbackSubmissionId:long}/history")]
+        [Authorize(Policy = "AuthenticatedUser")]
+        public async Task<IActionResult> GetSubmissionHistory(
+    long feedbackSubmissionId)
+        {
+            var result = await _service.GetSubmissionHistoryAsync(
+                feedbackSubmissionId);
+
+            return StatusCode(result.StatusCode, result);
+        }
     }
 }
