@@ -36,5 +36,9 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service.IService
         Task<ResponseDto> DownloadSubmissionDocumentAsync(
     long feedbackSubmissionId,
     Guid documentId);
+
+        Task<ResponseDto> GetDashboardSummaryAsync(
+    int? feedbackApplicationId);
+
     }
 }

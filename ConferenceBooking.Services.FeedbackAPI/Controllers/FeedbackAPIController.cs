@@ -135,5 +135,16 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
 
             return StatusCode(result.StatusCode, result);
         }
+
+        [HttpGet("monitor/dashboard-summary")]
+        [Authorize(Policy = "FeedbackAccess")]
+        public async Task<IActionResult> GetDashboardSummary(
+    [FromQuery] int? feedbackApplicationId = null)
+        {
+            var result = await _service.GetDashboardSummaryAsync(
+                feedbackApplicationId);
+
+            return StatusCode(result.StatusCode, result);
+        }
     }
 }

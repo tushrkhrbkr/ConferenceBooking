@@ -1722,5 +1722,115 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
             return response;
         }
+
+        public async Task<ResponseDto> GetDashboardSummaryAsync(
+    int? feedbackApplicationId)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                var userId = _currentUser.UserId;
+
+                if (string.IsNullOrWhiteSpace(userId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                var isAdmin = _currentUser.IsInRole("AdminF");
+                var isSubAdmin = _currentUser.IsInRole("SubAdminF");
+
+                if (!isAdmin && !isSubAdmin)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "You are not authorized to view Feedback dashboard statistics.";
+                    response.StatusCode = 403;
+                    return response;
+                }
+
+                if (feedbackApplicationId.HasValue &&
+                    feedbackApplicationId.Value <= 0)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Invalid Feedback application ID.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var query = _db.FeedbackSubmissions
+                    .AsNoTracking()
+                    .Where(submission => submission.IsActive);
+
+                // SubAdminF can see statistics only for
+                // currently allocated applications.
+                if (!isAdmin)
+                {
+                    var now = DateTime.UtcNow;
+
+                    var allocatedApplicationIds =
+                        _db.FeedbackApplicationMonitorAllocations
+                            .AsNoTracking()
+                            .Where(allocation =>
+                                allocation.SubAdminUserId == userId &&
+                                allocation.IsActive &&
+                                allocation.EffectiveFromUtc <= now &&
+                                (!allocation.EffectiveToUtc.HasValue ||
+                                 allocation.EffectiveToUtc.Value > now))
+                            .Select(allocation =>
+                                allocation.FeedbackApplicationId);
+
+                    query = query.Where(submission =>
+                        allocatedApplicationIds.Contains(
+                            submission.FeedbackApplicationId));
+                }
+
+                if (feedbackApplicationId.HasValue)
+                {
+                    query = query.Where(submission =>
+                        submission.FeedbackApplicationId ==
+                        feedbackApplicationId.Value);
+                }
+
+                var summary = new FeedbackDashboardSummaryDto
+                {
+                    TotalCount = await query.CountAsync(),
+
+                    OpenCount = await query.CountAsync(
+                        submission => submission.CurrentStatus == "Open"),
+
+                    StashedCount = await query.CountAsync(
+                        submission => submission.CurrentStatus == "Stashed"),
+
+                    ResolvedCount = await query.CountAsync(
+                        submission => submission.CurrentStatus == "Resolved"),
+
+                    TrashCount = await query.CountAsync(
+                        submission => submission.CurrentStatus == "Trash")
+                };
+
+                response.Result = summary;
+                response.Message =
+                    "Feedback dashboard summary retrieved successfully.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error retrieving Feedback dashboard summary.");
+
+                response.IsSuccess = false;
+                response.Message =
+                    "Unable to retrieve Feedback dashboard summary.";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
     }
 }
