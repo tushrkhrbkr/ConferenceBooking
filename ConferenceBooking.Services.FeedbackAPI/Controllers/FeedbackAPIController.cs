@@ -122,5 +122,18 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
 
             return StatusCode(result.StatusCode, result);
         }
+
+        [HttpGet("submissions/{feedbackSubmissionId:long}/documents/{documentId:guid}")]
+        [Authorize(Policy = "AuthenticatedUser")]
+        public async Task<IActionResult> DownloadSubmissionDocument(
+    long feedbackSubmissionId,
+    Guid documentId)
+        {
+            var result = await _service.DownloadSubmissionDocumentAsync(
+                feedbackSubmissionId,
+                documentId);
+
+            return StatusCode(result.StatusCode, result);
+        }
     }
 }

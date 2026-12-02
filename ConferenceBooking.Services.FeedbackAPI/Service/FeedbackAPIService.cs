@@ -1582,5 +1582,145 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
             return response;
         }
+
+        public async Task<ResponseDto> DownloadSubmissionDocumentAsync(
+    long feedbackSubmissionId,
+    Guid documentId)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                if (feedbackSubmissionId <= 0 || documentId == Guid.Empty)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Invalid Feedback submission or document ID.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                // This also verifies the user's permission to access the submission.
+                var metadataResponse =
+                    await GetSubmissionDocumentsAsync(feedbackSubmissionId);
+
+                if (!metadataResponse.IsSuccess)
+                {
+                    return metadataResponse;
+                }
+
+                if (metadataResponse.Result is not JsonElement metadataElement ||
+                    metadataElement.ValueKind != JsonValueKind.Array)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Document metadata could not be retrieved.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                // Verify that the requested document belongs to this submission.
+                var documentBelongsToSubmission =
+                    metadataElement.EnumerateArray().Any(document =>
+                        document.ValueKind == JsonValueKind.Object &&
+                        document.EnumerateObject().Any(property =>
+                            string.Equals(
+                                property.Name,
+                                "DocumentID",
+                                StringComparison.OrdinalIgnoreCase) &&
+                            Guid.TryParse(
+                                property.Value.GetString(),
+                                out var existingDocumentId) &&
+                            existingDocumentId == documentId));
+
+                if (!documentBelongsToSubmission)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Document not found for this Feedback submission.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                var authorizationHeader =
+                    _httpContextAccessor.HttpContext?
+                        .Request.Headers.Authorization.ToString();
+
+                if (string.IsNullOrWhiteSpace(authorizationHeader))
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Authorization token is missing.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                var baseUrl = _configuration["UpDownloadAPI:BaseUrl"];
+
+                if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseUri))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "UpDownload API base URL is not configured correctly.";
+                    response.StatusCode = 500;
+                    return response;
+                }
+
+                using var httpClient = _httpClientFactory.CreateClient();
+
+                httpClient.BaseAddress = new Uri(
+                    baseUri.AbsoluteUri.TrimEnd('/') + "/");
+
+                using var request = new HttpRequestMessage(
+                    HttpMethod.Get,
+                    $"api/updownload/DownloadFeedbackDocument/{documentId}");
+
+                request.Headers.TryAddWithoutValidation(
+                    "Authorization",
+                    authorizationHeader);
+
+                using var downstreamResponse =
+                    await httpClient.SendAsync(request);
+
+                var json = await downstreamResponse.Content.ReadAsStringAsync();
+
+                if (!downstreamResponse.IsSuccessStatusCode)
+                {
+                    response.IsSuccess = false;
+                    response.StatusCode = (int)downstreamResponse.StatusCode;
+                    response.Message = string.IsNullOrWhiteSpace(json)
+                        ? "Unable to download Feedback document."
+                        : json;
+
+                    return response;
+                }
+
+                var downstreamResult =
+                    JsonSerializer.Deserialize<ResponseDto>(
+                        json,
+                        new JsonSerializerOptions
+                        {
+                            PropertyNameCaseInsensitive = true
+                        });
+
+                response.IsSuccess = downstreamResult?.IsSuccess ?? false;
+                response.StatusCode = (int)downstreamResponse.StatusCode;
+                response.Message = downstreamResult?.Message
+                    ?? "Feedback document downloaded successfully.";
+                response.Result = downstreamResult?.Result;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error downloading document {DocumentId} for Feedback submission {SubmissionId}.",
+                    documentId,
+                    feedbackSubmissionId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    "An error occurred while downloading the Feedback document.";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
     }
 }
