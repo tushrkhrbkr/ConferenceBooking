@@ -485,10 +485,11 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
         }
 
         public async Task<ResponseDto> GetMonitorSubmissionsAsync(
-    int? feedbackApplicationId,
-    string? status,
-    int pageNumber,
-    int pageSize)
+            int? feedbackApplicationId,
+            string? status,
+            string? category,
+            int pageNumber,
+            int pageSize)
         {
             var response = new ResponseDto();
 
@@ -555,6 +556,25 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     response.StatusCode = 400;
                     return response;
                 }
+
+                var allowedCategories = new[]
+                    {
+                        "Troubleshooting",
+                        "FeatureUpgrade"
+                    };
+
+                if (!string.IsNullOrWhiteSpace(category) &&
+                    !allowedCategories.Contains(
+                        category.Trim(),
+                        StringComparer.OrdinalIgnoreCase))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Invalid Feedback category. Allowed values are Troubleshooting and FeatureUpgrade.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
 
                 var query =
                     from submission in _db.FeedbackSubmissions.AsNoTracking()
@@ -650,6 +670,14 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
                     query = query.Where(submission =>
                         submission.CurrentStatus == selectedStatus);
+                }
+
+                if (!string.IsNullOrWhiteSpace(category))
+                {
+                    var selectedCategory = category.Trim();
+
+                    query = query.Where(submission =>
+                        submission.FeedbackCategory == selectedCategory);
                 }
 
                 var totalCount = await query.CountAsync();
@@ -1827,6 +1855,140 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                 response.IsSuccess = false;
                 response.Message =
                     "Unable to retrieve Feedback dashboard summary.";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
+
+        public async Task<ResponseDto> GetApplicationStatisticsAsync()
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                var userId = _currentUser.UserId;
+
+                if (string.IsNullOrWhiteSpace(userId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                var isAdmin = _currentUser.IsInRole("AdminF");
+                var isSubAdmin = _currentUser.IsInRole("SubAdminF");
+
+                if (!isAdmin && !isSubAdmin)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "You are not authorized to view Feedback application statistics.";
+                    response.StatusCode = 403;
+                    return response;
+                }
+
+                var applicationsQuery = _db.FeedbackApplications
+                    .AsNoTracking()
+                    .Where(application => application.IsActive);
+
+                if (!isAdmin)
+                {
+                    var now = DateTime.UtcNow;
+
+                    var allocatedApplicationIds =
+                        _db.FeedbackApplicationMonitorAllocations
+                            .AsNoTracking()
+                            .Where(allocation =>
+                                allocation.SubAdminUserId == userId &&
+                                allocation.IsActive &&
+                                allocation.EffectiveFromUtc <= now &&
+                                (!allocation.EffectiveToUtc.HasValue ||
+                                 allocation.EffectiveToUtc.Value > now))
+                            .Select(allocation =>
+                                allocation.FeedbackApplicationId);
+
+                    applicationsQuery = applicationsQuery.Where(application =>
+                        allocatedApplicationIds.Contains(
+                            application.FeedbackApplicationId));
+                }
+
+                var applications = await applicationsQuery
+                    .OrderBy(application => application.ApplicationName)
+                    .Select(application => new
+                    {
+                        application.FeedbackApplicationId,
+                        application.ApplicationCode,
+                        application.ApplicationName
+                    })
+                    .ToListAsync();
+
+                var applicationIds = applications
+                    .Select(application => application.FeedbackApplicationId)
+                    .ToList();
+
+                var submissionCounts = await _db.FeedbackSubmissions
+                    .AsNoTracking()
+                    .Where(submission =>
+                        submission.IsActive &&
+                        applicationIds.Contains(submission.FeedbackApplicationId))
+                    .GroupBy(submission => submission.FeedbackApplicationId)
+                    .Select(group => new
+                    {
+                        FeedbackApplicationId = group.Key,
+                        TotalCount = group.Count(),
+                        OpenCount = group.Count(x => x.CurrentStatus == "Open"),
+                        StashedCount = group.Count(x => x.CurrentStatus == "Stashed"),
+                        ResolvedCount = group.Count(x => x.CurrentStatus == "Resolved"),
+                        TrashCount = group.Count(x => x.CurrentStatus == "Trash")
+                    })
+                    .ToListAsync();
+
+                var statisticsLookup = submissionCounts.ToDictionary(
+                    item => item.FeedbackApplicationId);
+
+                var result = applications.Select(application =>
+                {
+                    statisticsLookup.TryGetValue(
+                        application.FeedbackApplicationId,
+                        out var counts);
+
+                    return new FeedbackApplicationStatisticsDto
+                    {
+                        FeedbackApplicationId =
+                            application.FeedbackApplicationId,
+
+                        ApplicationCode = application.ApplicationCode,
+
+                        ApplicationName = application.ApplicationName,
+
+                        TotalCount = counts?.TotalCount ?? 0,
+
+                        OpenCount = counts?.OpenCount ?? 0,
+
+                        StashedCount = counts?.StashedCount ?? 0,
+
+                        ResolvedCount = counts?.ResolvedCount ?? 0,
+
+                        TrashCount = counts?.TrashCount ?? 0
+                    };
+                }).ToList();
+
+                response.Result = result;
+                response.Message =
+                    "Feedback application statistics retrieved successfully.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error retrieving Feedback application statistics.");
+
+                response.IsSuccess = false;
+                response.Message =
+                    "Unable to retrieve Feedback application statistics.";
                 response.StatusCode = 500;
             }
 

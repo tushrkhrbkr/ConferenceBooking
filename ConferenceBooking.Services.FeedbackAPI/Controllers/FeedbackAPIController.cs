@@ -61,14 +61,16 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
         [HttpGet("monitor/submissions")]
         [Authorize(Policy = "FeedbackAccess")]
         public async Task<IActionResult> GetMonitorSubmissions(
-    [FromQuery] int? feedbackApplicationId = null,
-    [FromQuery] string? status = null,
-    [FromQuery] int pageNumber = 1,
-    [FromQuery] int pageSize = 20)
+            [FromQuery] int? feedbackApplicationId = null,
+            [FromQuery] string? status = null,
+            [FromQuery] string? category = null,
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 20)
         {
             var result = await _service.GetMonitorSubmissionsAsync(
                 feedbackApplicationId,
                 status,
+                category,
                 pageNumber,
                 pageSize);
 
@@ -143,6 +145,15 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
         {
             var result = await _service.GetDashboardSummaryAsync(
                 feedbackApplicationId);
+
+            return StatusCode(result.StatusCode, result);
+        }
+
+        [HttpGet("monitor/application-statistics")]
+        [Authorize(Policy = "FeedbackAccess")]
+        public async Task<IActionResult> GetApplicationStatistics()
+        {
+            var result = await _service.GetApplicationStatisticsAsync();
 
             return StatusCode(result.StatusCode, result);
         }

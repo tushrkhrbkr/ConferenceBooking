@@ -14,10 +14,11 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service.IService
         Task<ResponseDto> GetMySubmissionByIdAsync(long feedbackSubmissionId);
 
         Task<ResponseDto> GetMonitorSubmissionsAsync(
-    int? feedbackApplicationId,
-    string? status,
-    int pageNumber,
-    int pageSize);
+            int? feedbackApplicationId,
+            string? status,
+            string? category,
+            int pageNumber,
+            int pageSize);
 
         Task<ResponseDto> UpdateSubmissionWorkflowAsync(
     long feedbackSubmissionId,
@@ -40,5 +41,6 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service.IService
         Task<ResponseDto> GetDashboardSummaryAsync(
     int? feedbackApplicationId);
 
+        Task<ResponseDto> GetApplicationStatisticsAsync();
     }
 }
