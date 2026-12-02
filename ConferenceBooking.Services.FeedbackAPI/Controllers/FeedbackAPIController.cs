@@ -98,5 +98,29 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
 
             return StatusCode(result.StatusCode, result);
         }
+
+        [HttpGet("submissions/{feedbackSubmissionId:long}/documents")]
+        [Authorize(Policy = "AuthenticatedUser")]
+        public async Task<IActionResult> GetSubmissionDocuments(
+    long feedbackSubmissionId)
+        {
+            var result = await _service.GetSubmissionDocumentsAsync(
+                feedbackSubmissionId);
+
+            return StatusCode(result.StatusCode, result);
+        }
+
+        [HttpPost("submissions/{feedbackSubmissionId:long}/documents")]
+        [Authorize(Policy = "AuthenticatedUser")]
+        public async Task<IActionResult> UploadSubmissionDocuments(
+    long feedbackSubmissionId,
+    [FromBody] FeedbackAttachmentUploadDto request)
+        {
+            var result = await _service.UploadSubmissionDocumentsAsync(
+                feedbackSubmissionId,
+                request);
+
+            return StatusCode(result.StatusCode, result);
+        }
     }
 }

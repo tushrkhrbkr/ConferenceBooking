@@ -1,9 +1,10 @@
-﻿using System.Text.Json;
-using ConferenceBooking.Services.FeedbackAPI.Data;
+﻿using ConferenceBooking.Services.FeedbackAPI.Data;
 using ConferenceBooking.Services.FeedbackAPI.Models;
 using ConferenceBooking.Services.FeedbackAPI.Models.Dto;
 using ConferenceBooking.Services.FeedbackAPI.Service.IService;
 using Microsoft.EntityFrameworkCore;
+using System.Net.Http;
+using System.Text.Json;
 
 namespace ConferenceBooking.Services.FeedbackAPI.Service
 {
@@ -12,15 +13,24 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
         private readonly ApplicationDbContext _db;
         private readonly ILogger<FeedbackAPIService> _logger;
         private readonly ICurrentUserService _currentUser;
+        private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IConfiguration _configuration;
 
         public FeedbackAPIService(
             ApplicationDbContext db,
             ILogger<FeedbackAPIService> logger,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            IHttpClientFactory httpClientFactory,
+            IHttpContextAccessor httpContextAccessor,
+            IConfiguration configuration)
         {
             _db = db;
             _logger = logger;
             _currentUser = currentUser;
+            _httpClientFactory = httpClientFactory;
+            _httpContextAccessor = httpContextAccessor;
+            _configuration = configuration;
         }
 
         public async Task<ResponseDto> GetActiveUsersAsync()
@@ -1223,6 +1233,350 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                 response.IsSuccess = false;
                 response.Message =
                     "Unable to retrieve Feedback submission history.";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
+
+        public async Task<ResponseDto> GetSubmissionDocumentsAsync(
+    long feedbackSubmissionId)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                var userId = _currentUser.UserId;
+
+                if (string.IsNullOrWhiteSpace(userId))
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                if (feedbackSubmissionId <= 0)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Invalid Feedback submission ID.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var submission = await _db.FeedbackSubmissions
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(x =>
+                        x.FeedbackSubmissionId == feedbackSubmissionId &&
+                        x.IsActive);
+
+                if (submission == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Feedback submission not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                var isAdmin = _currentUser.IsInRole("AdminF");
+                var isSubAdmin = _currentUser.IsInRole("SubAdminF");
+                var isOwner = submission.SubmittedByUserId == userId;
+
+                if (!isAdmin && !isSubAdmin && !isOwner)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "You are not authorized to view documents for this Feedback submission.";
+                    response.StatusCode = 403;
+                    return response;
+                }
+
+                if (isSubAdmin && !isAdmin && !isOwner)
+                {
+                    var now = DateTime.UtcNow;
+
+                    var hasAllocation =
+                        await _db.FeedbackApplicationMonitorAllocations
+                            .AsNoTracking()
+                            .AnyAsync(allocation =>
+                                allocation.SubAdminUserId == userId &&
+                                allocation.FeedbackApplicationId ==
+                                    submission.FeedbackApplicationId &&
+                                allocation.IsActive &&
+                                allocation.EffectiveFromUtc <= now &&
+                                (!allocation.EffectiveToUtc.HasValue ||
+                                 allocation.EffectiveToUtc.Value > now));
+
+                    if (!hasAllocation)
+                    {
+                        response.IsSuccess = false;
+                        response.Message =
+                            "You are not allocated to monitor this Feedback application.";
+                        response.StatusCode = 403;
+                        return response;
+                    }
+                }
+
+                var authorizationHeader =
+                    _httpContextAccessor.HttpContext?
+                        .Request.Headers.Authorization.ToString();
+
+                if (string.IsNullOrWhiteSpace(authorizationHeader))
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Authorization token is missing.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                var baseUrl = _configuration["UpDownloadAPI:BaseUrl"];
+
+                if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseUri))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "UpDownload API base URL is not configured correctly.";
+                    response.StatusCode = 500;
+                    return response;
+                }
+
+                using var httpClient = _httpClientFactory.CreateClient();
+
+                httpClient.BaseAddress = new Uri(
+                    baseUri.AbsoluteUri.TrimEnd('/') + "/");
+
+                using var request = new HttpRequestMessage(
+                    HttpMethod.Get,
+                    $"api/updownload/GetFeedbackDocumentMetadata/{feedbackSubmissionId}");
+
+                request.Headers.TryAddWithoutValidation(
+                    "Authorization",
+                    authorizationHeader);
+
+                using var downstreamResponse =
+                    await httpClient.SendAsync(request);
+
+                var json = await downstreamResponse.Content.ReadAsStringAsync();
+
+                ResponseDto? downstreamResult = null;
+
+                if (!string.IsNullOrWhiteSpace(json))
+                {
+                    downstreamResult = JsonSerializer.Deserialize<ResponseDto>(
+                        json,
+                        new JsonSerializerOptions
+                        {
+                            PropertyNameCaseInsensitive = true
+                        });
+                }
+
+                response.IsSuccess =
+                    downstreamResponse.IsSuccessStatusCode &&
+                    (downstreamResult?.IsSuccess ?? true);
+
+                response.StatusCode = (int)downstreamResponse.StatusCode;
+
+                response.Message = downstreamResult?.Message
+                    ?? "Unable to retrieve Feedback document metadata.";
+
+                response.Result = downstreamResult?.Result;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error retrieving documents for Feedback submission {SubmissionId}.",
+                    feedbackSubmissionId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    "An error occurred while retrieving Feedback document metadata.";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
+
+        public async Task<ResponseDto> UploadSubmissionDocumentsAsync(
+    long feedbackSubmissionId,
+    FeedbackAttachmentUploadDto request)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                var userId = _currentUser.UserId;
+
+                if (string.IsNullOrWhiteSpace(userId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                if (feedbackSubmissionId <= 0)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Invalid Feedback submission ID.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                if (request == null ||
+                    request.Documents == null ||
+                    request.Documents.Count == 0)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "At least one document is required.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var submission = await _db.FeedbackSubmissions
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(x =>
+                        x.FeedbackSubmissionId == feedbackSubmissionId &&
+                        x.IsActive);
+
+                if (submission == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Feedback submission not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                var isAdmin = _currentUser.IsInRole("AdminF");
+                var isSubAdmin = _currentUser.IsInRole("SubAdminF");
+                var isOwner = submission.SubmittedByUserId == userId;
+
+                if (!isAdmin && !isSubAdmin && !isOwner)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "You are not authorized to upload documents for this Feedback submission.";
+                    response.StatusCode = 403;
+                    return response;
+                }
+
+                // SubAdminF must have an active allocation for this application,
+                // unless the SubAdmin is also the submission owner.
+                if (isSubAdmin && !isAdmin && !isOwner)
+                {
+                    var now = DateTime.UtcNow;
+
+                    var hasAllocation =
+                        await _db.FeedbackApplicationMonitorAllocations
+                            .AsNoTracking()
+                            .AnyAsync(allocation =>
+                                allocation.SubAdminUserId == userId &&
+                                allocation.FeedbackApplicationId ==
+                                    submission.FeedbackApplicationId &&
+                                allocation.IsActive &&
+                                allocation.EffectiveFromUtc <= now &&
+                                (!allocation.EffectiveToUtc.HasValue ||
+                                 allocation.EffectiveToUtc.Value > now));
+
+                    if (!hasAllocation)
+                    {
+                        response.IsSuccess = false;
+                        response.Message =
+                            "You are not allocated to monitor this Feedback application.";
+                        response.StatusCode = 403;
+                        return response;
+                    }
+                }
+
+                var authorizationHeader =
+                    _httpContextAccessor.HttpContext?
+                        .Request.Headers.Authorization.ToString();
+
+                if (string.IsNullOrWhiteSpace(authorizationHeader))
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Authorization token is missing.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                var baseUrl = _configuration["UpDownloadAPI:BaseUrl"];
+
+                if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseUri))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "UpDownload API base URL is not configured correctly.";
+                    response.StatusCode = 500;
+                    return response;
+                }
+
+                // ReferenceID is assigned by FeedbackAPI.
+                // The client cannot upload a document against another submission ID.
+                var uploadPayload = request.Documents.Select(document => new
+                {
+                    ReferenceID = feedbackSubmissionId,
+                    DocumentName = document.DocumentName,
+                    DocumentData = document.DocumentData,
+                    DocumentType = document.DocumentType
+                }).ToList();
+
+                using var httpClient = _httpClientFactory.CreateClient();
+
+                httpClient.BaseAddress = new Uri(
+                    baseUri.AbsoluteUri.TrimEnd('/') + "/");
+
+                using var httpRequest = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    "api/updownload/UploadFeedbackDocs");
+
+                httpRequest.Headers.TryAddWithoutValidation(
+                    "Authorization",
+                    authorizationHeader);
+
+                httpRequest.Content = JsonContent.Create(uploadPayload);
+
+                using var downstreamResponse =
+                    await httpClient.SendAsync(httpRequest);
+
+                var json = await downstreamResponse.Content.ReadAsStringAsync();
+
+                ResponseDto? downstreamResult = null;
+
+                if (!string.IsNullOrWhiteSpace(json))
+                {
+                    downstreamResult =
+                        JsonSerializer.Deserialize<ResponseDto>(
+                            json,
+                            new JsonSerializerOptions
+                            {
+                                PropertyNameCaseInsensitive = true
+                            });
+                }
+
+                response.IsSuccess =
+                    downstreamResponse.IsSuccessStatusCode &&
+                    (downstreamResult?.IsSuccess ?? true);
+
+                response.StatusCode =
+                    (int)downstreamResponse.StatusCode;
+
+                response.Message = downstreamResult?.Message
+                    ?? "Unable to upload Feedback documents.";
+
+                response.Result = downstreamResult?.Result;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error uploading documents for Feedback submission {SubmissionId}.",
+                    feedbackSubmissionId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    "An error occurred while uploading Feedback documents.";
                 response.StatusCode = 500;
             }
 
