@@ -64,6 +64,9 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
             [FromQuery] int? feedbackApplicationId = null,
             [FromQuery] string? status = null,
             [FromQuery] string? category = null,
+            [FromQuery] string? searchTerm = null,
+            [FromQuery] DateTime? fromDate = null,
+            [FromQuery] DateTime? toDate = null,
             [FromQuery] int pageNumber = 1,
             [FromQuery] int pageSize = 20)
         {
@@ -71,6 +74,9 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
                 feedbackApplicationId,
                 status,
                 category,
+                searchTerm,
+                fromDate,
+                toDate,
                 pageNumber,
                 pageSize);
 
@@ -154,6 +160,17 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
         public async Task<IActionResult> GetApplicationStatistics()
         {
             var result = await _service.GetApplicationStatisticsAsync();
+
+            return StatusCode(result.StatusCode, result);
+        }
+
+        [HttpGet("monitor/submissions/{feedbackSubmissionId:long}")]
+        [Authorize(Policy = "FeedbackAccess")]
+        public async Task<IActionResult> GetMonitorSubmissionById(
+    long feedbackSubmissionId)
+        {
+            var result = await _service.GetMonitorSubmissionByIdAsync(
+                feedbackSubmissionId);
 
             return StatusCode(result.StatusCode, result);
         }

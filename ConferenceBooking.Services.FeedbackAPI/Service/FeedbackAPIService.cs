@@ -488,6 +488,9 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
             int? feedbackApplicationId,
             string? status,
             string? category,
+            string? searchTerm,
+            DateTime? fromDate,
+            DateTime? toDate,
             int pageNumber,
             int pageSize)
         {
@@ -575,6 +578,34 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     return response;
                 }
 
+                if (!string.IsNullOrWhiteSpace(searchTerm) &&
+                    searchTerm.Trim().Length > 100)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Search term cannot exceed 100 characters.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                if (fromDate.HasValue && toDate.HasValue &&
+                    fromDate.Value.Date > toDate.Value.Date)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "From date cannot be later than To date.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                if ((fromDate.HasValue && fromDate.Value == DateTime.MinValue) ||
+                    (toDate.HasValue && toDate.Value == DateTime.MinValue))
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Invalid date range.";
+                    response.StatusCode = 400;
+                    return response;
+                }
 
                 var query =
                     from submission in _db.FeedbackSubmissions.AsNoTracking()
@@ -678,6 +709,36 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
                     query = query.Where(submission =>
                         submission.FeedbackCategory == selectedCategory);
+                }
+
+                if (!string.IsNullOrWhiteSpace(searchTerm))
+                {
+                    var keyword = searchTerm.Trim();
+
+                    query = query.Where(submission =>
+                        submission.FeedbackNumber.Contains(keyword) ||
+                        submission.Subject.Contains(keyword) ||
+                        submission.Description.Contains(keyword) ||
+                        submission.SubmittedByName.Contains(keyword) ||
+                        submission.SubmittedByUserId.Contains(keyword) ||
+                        (submission.EmailAddress != null &&
+                         submission.EmailAddress.Contains(keyword)));
+                }
+
+                if (fromDate.HasValue)
+                {
+                    var startDate = fromDate.Value.Date;
+
+                    query = query.Where(submission =>
+                        submission.SubmittedAtUtc >= startDate);
+                }
+
+                if (toDate.HasValue)
+                {
+                    var endDateExclusive = toDate.Value.Date.AddDays(1);
+
+                    query = query.Where(submission =>
+                        submission.SubmittedAtUtc < endDateExclusive);
                 }
 
                 var totalCount = await query.CountAsync();
@@ -1989,6 +2050,178 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                 response.IsSuccess = false;
                 response.Message =
                     "Unable to retrieve Feedback application statistics.";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
+
+
+        public async Task<ResponseDto> GetMonitorSubmissionByIdAsync(
+    long feedbackSubmissionId)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                var userId = _currentUser.UserId;
+
+                if (string.IsNullOrWhiteSpace(userId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                if (feedbackSubmissionId <= 0)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Invalid Feedback submission ID.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var isAdmin = _currentUser.IsInRole("AdminF");
+                var isSubAdmin = _currentUser.IsInRole("SubAdminF");
+
+                if (!isAdmin && !isSubAdmin)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "You are not authorized to view monitored Feedback submissions.";
+                    response.StatusCode = 403;
+                    return response;
+                }
+
+                var submission = await _db.FeedbackSubmissions
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(x =>
+                        x.FeedbackSubmissionId == feedbackSubmissionId &&
+                        x.IsActive);
+
+                if (submission == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Feedback submission not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                // SubAdminF must have a current allocation
+                // for the application's submission.
+                if (!isAdmin)
+                {
+                    var now = DateTime.UtcNow;
+
+                    var hasAllocation =
+                        await _db.FeedbackApplicationMonitorAllocations
+                            .AsNoTracking()
+                            .AnyAsync(allocation =>
+                                allocation.SubAdminUserId == userId &&
+                                allocation.FeedbackApplicationId ==
+                                    submission.FeedbackApplicationId &&
+                                allocation.IsActive &&
+                                allocation.EffectiveFromUtc <= now &&
+                                (!allocation.EffectiveToUtc.HasValue ||
+                                 allocation.EffectiveToUtc.Value > now));
+
+                    if (!hasAllocation)
+                    {
+                        response.IsSuccess = false;
+                        response.Message =
+                            "You are not allocated to monitor this Feedback application.";
+                        response.StatusCode = 403;
+                        return response;
+                    }
+                }
+
+                var details = await
+                    (from item in _db.FeedbackSubmissions.AsNoTracking()
+
+                     join application in _db.FeedbackApplications.AsNoTracking()
+                         on item.FeedbackApplicationId
+                         equals application.FeedbackApplicationId
+
+                     join module in _db.FeedbackModules.AsNoTracking()
+                         on item.FeedbackModuleId
+                         equals (int?)module.FeedbackModuleId into moduleGroup
+
+                     from module in moduleGroup.DefaultIfEmpty()
+
+                     join user in _db.UserProfiles.AsNoTracking()
+                         on item.SubmittedByUserId
+                         equals user.UserId
+
+                     where item.FeedbackSubmissionId == feedbackSubmissionId
+                           && item.IsActive
+
+                     select new FeedbackMonitorSubmissionDto
+                     {
+                         FeedbackSubmissionId =
+                             item.FeedbackSubmissionId,
+
+                         FeedbackNumber = item.FeedbackNumber,
+
+                         FeedbackApplicationId =
+                             item.FeedbackApplicationId,
+
+                         ApplicationName = application.ApplicationName,
+
+                         FeedbackModuleId = item.FeedbackModuleId,
+
+                         ModuleName = module != null
+                             ? module.ModuleName
+                             : null,
+
+                         Subject = item.Subject,
+
+                         Description = item.Description,
+
+                         SubmittedByUserId = item.SubmittedByUserId,
+
+                         SubmittedByName = user.DisplayName,
+
+                         Designation = user.Designation,
+
+                         EmailAddress = user.EmailAddress,
+
+                         MobileNumber = user.MobileNumber,
+
+                         SubmittedAtUtc = item.SubmittedAtUtc,
+
+                         CurrentStatus = item.CurrentStatus,
+
+                         FeedbackCategory = item.FeedbackCategory
+                     })
+                    .FirstOrDefaultAsync();
+
+                if (details == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Feedback submission details could not be retrieved.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                response.Result = details;
+                response.Message =
+                    "Feedback submission details retrieved successfully.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error retrieving monitored Feedback submission {SubmissionId}.",
+                    feedbackSubmissionId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    "Unable to retrieve Feedback submission details.";
                 response.StatusCode = 500;
             }
 

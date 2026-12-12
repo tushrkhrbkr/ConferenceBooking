@@ -17,6 +17,9 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service.IService
             int? feedbackApplicationId,
             string? status,
             string? category,
+            string? searchTerm,
+            DateTime? fromDate,
+            DateTime? toDate,
             int pageNumber,
             int pageSize);
 
@@ -42,5 +45,8 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service.IService
     int? feedbackApplicationId);
 
         Task<ResponseDto> GetApplicationStatisticsAsync();
+
+        Task<ResponseDto> GetMonitorSubmissionByIdAsync(
+    long feedbackSubmissionId);
     }
 }
