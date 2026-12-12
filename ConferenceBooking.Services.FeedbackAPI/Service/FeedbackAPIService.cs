@@ -945,55 +945,49 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
                     // Normalize the status values.
                     newStatus = new[]
-                    {
-                "Open",
-                "Stashed",
-                "Resolved",
-                "Trash"
-            }.First(x =>
-                x.Equals(
-                    newStatus,
-                    StringComparison.OrdinalIgnoreCase));
-
-                    if (newStatus == oldStatus)
-                    {
-                        response.IsSuccess = false;
-                        response.Message =
-                            "The submission already has the requested status.";
-                        response.StatusCode = 400;
-                        return response;
-                    }
-
-                    var allowedTransitions =
-                        oldStatus switch
                         {
-                            "Open" => new[]
-                            {
-                        "Stashed",
-                        "Resolved",
-                        "Trash"
-                            },
+                            "Open",
+                            "Stashed",
+                            "Resolved",
+                            "Trash"
+                        }.First(x =>
+                            x.Equals(
+                                newStatus,
+                                StringComparison.OrdinalIgnoreCase));
 
-                            "Stashed" => new[]
-                            {
-                        "Open",
-                        "Resolved",
-                        "Trash"
-                            },
-
-                            _ => Array.Empty<string>()
-                        };
-
-                    if (!allowedTransitions.Contains(newStatus))
+                    if (newStatus != oldStatus)
                     {
-                        response.IsSuccess = false;
-                        response.Message =
-                            $"Status cannot be changed from {oldStatus} to {newStatus}.";
-                        response.StatusCode = 400;
-                        return response;
-                    }
+                        var allowedTransitions =
+                            oldStatus switch
+                            {
+                                "Open" => new[]
+                                {
+                                    "Stashed",
+                                    "Resolved",
+                                    "Trash"
+                                },
 
-                    statusChanged = true;
+                                "Stashed" => new[]
+                                {
+                                    "Open",
+                                    "Resolved",
+                                    "Trash"
+                                },
+
+                                _ => Array.Empty<string>()
+                            };
+
+                        if (!allowedTransitions.Contains(newStatus))
+                        {
+                            response.IsSuccess = false;
+                            response.Message =
+                                $"Status cannot be changed from {oldStatus} to {newStatus}.";
+                            response.StatusCode = 400;
+                            return response;
+                        }
+
+                        statusChanged = true;
+                    }
                 }
 
                 if (hasCategoryUpdate)
@@ -2055,7 +2049,6 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
             return response;
         }
-
 
         public async Task<ResponseDto> GetMonitorSubmissionByIdAsync(
     long feedbackSubmissionId)
