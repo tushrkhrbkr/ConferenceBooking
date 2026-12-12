@@ -121,6 +121,11 @@ namespace ConferenceBooking.Services.EmailAPI.Service
                 "ModificationRejected" => "MODIFICATION_REJECTED",
                 "ModificationExpired" => "MODIFICATION_EXPIRED",
 
+
+                "FeedbackSubmitted" => "FEEDBACK_SUBMITTED",
+                "FeedbackWorkflowUpdated" => "FEEDBACK_WORKFLOW_UPDATED",
+
+
                 _ => throw new NotSupportedException(
                     $"Unsupported email event type: {eventType}")
             };
@@ -229,6 +234,17 @@ namespace ConferenceBooking.Services.EmailAPI.Service
                         AddBookingLifecycleReplacements(notification, replacements);
                         break;
                     }
+
+
+                case "FeedbackSubmitted":
+                case "FeedbackWorkflowUpdated":
+                    {
+                        AddFeedbackLifecycleReplacements(
+                            notification,
+                            replacements);
+                        break;
+                    }
+
 
                 default:
                     throw new NotSupportedException(
@@ -707,6 +723,36 @@ namespace ConferenceBooking.Services.EmailAPI.Service
             replacements["MeetingEnd"] = payload.MeetingEnd;
             replacements["ActionBy"] = payload.ActionBy;
             replacements["Remarks"] = payload.Remarks;
+        }
+
+
+        private static void AddFeedbackLifecycleReplacements(EmailNotificationOutbox notification, Dictionary<string, string> replacements)
+        {
+            var payload =
+                JsonSerializer.Deserialize<FeedbackLifecycleEmailDto>(
+                    notification.PayloadJson,
+                    JsonOptions);
+
+            if (payload == null ||
+                string.IsNullOrWhiteSpace(payload.RecipientName) ||
+                string.IsNullOrWhiteSpace(payload.FeedbackNumber) ||
+                string.IsNullOrWhiteSpace(payload.ApplicationName) ||
+                string.IsNullOrWhiteSpace(payload.Subject))
+            {
+                throw new InvalidOperationException(
+                    "Invalid Feedback lifecycle email payload.");
+            }
+
+            replacements["RecipientName"] = payload.RecipientName;
+            replacements["SubmittedByName"] = payload.SubmittedByName;
+            replacements["FeedbackNumber"] = payload.FeedbackNumber;
+            replacements["ApplicationName"] = payload.ApplicationName;
+            replacements["Subject"] = payload.Subject;
+            replacements["CurrentStatus"] = payload.CurrentStatus;
+            replacements["FeedbackCategory"] = payload.FeedbackCategory;
+            replacements["ActionBy"] = payload.ActionBy;
+            replacements["ActionRemarks"] = payload.ActionRemarks;
+            replacements["SubmittedOn"] = payload.SubmittedOn;
         }
 
     }
