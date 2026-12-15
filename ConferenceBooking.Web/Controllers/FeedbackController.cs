@@ -210,6 +210,53 @@ namespace ConferenceBooking.Web.Controllers
             }
         }
 
+        [HttpGet]
+        public async Task<IActionResult> Details(long id)
+        {
+            if (id <= 0)
+                return BadRequest();
+
+            try
+            {
+                var response =
+                    await _feedbackService.GetMySubmissionByIdAsync(id);
+
+                if (response?.IsSuccess != true || response.Result == null)
+                {
+                    TempData["error"] =
+                        response?.Message ?? "Feedback submission not found.";
+
+                    return RedirectToAction(nameof(MyFeedback));
+                }
+
+                var submission =
+                    JsonConvert.DeserializeObject<FeedbackSubmissionListDto>(
+                        JsonConvert.SerializeObject(response.Result));
+
+                if (submission == null)
+                    return NotFound();
+
+                var historyResponse =
+                    await _feedbackService.GetSubmissionHistoryAsync(id);
+
+                ViewBag.History = historyResponse?.IsSuccess == true
+                    ? historyResponse.Result
+                    : null;
+
+                return View(submission);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Unable to retrieve feedback details for {Id}", id);
+
+                TempData["error"] =
+                    "Unable to retrieve feedback details.";
+
+                return RedirectToAction(nameof(MyFeedback));
+            }
+        }
+
         private async Task LoadApplicationsAsync()
         {
             var response =
