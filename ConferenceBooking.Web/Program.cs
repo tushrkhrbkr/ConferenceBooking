@@ -14,7 +14,10 @@ builder.Services.AddHttpClient();
 builder.Services.AddHttpClient<IAuthService, AuthService>();
 
 SD.AuthAPIBase = builder.Configuration["ServiceUrls:AuthAPI"];
+SD.BookingAPIBase =  builder.Configuration["ServiceUrls:BookingAPI"];
 SD.UpDownloadAPIBase = builder.Configuration["ServiceUrls:UpDownloadAPI"];
+SD.FeedbackAPIBase =  builder.Configuration["ServiceUrls:FeedbackAPI"];
+SD.ReportAPIBase = builder.Configuration["ServiceUrls:ReportAPI"];
 
 builder.Services.AddScoped<IBaseService, BaseService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -22,6 +25,7 @@ builder.Services.AddScoped<ITokenProvider, TokenProvider>();
 builder.Services.AddScoped<ICaptchaService, CaptchaService>();
 builder.Services.AddScoped<IEmailOperationsService, EmailOperationsService>();
 builder.Services.AddScoped<IUpDownloadService, UpDownloadService>();
+builder.Services.AddScoped<IFeedbackService, FeedbackService>();
 
 builder.Services.AddAuthentication(options =>
 {
