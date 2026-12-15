@@ -1,32 +1,34 @@
+using ConferenceBooking.Services.BookingAPI.Service.IService;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace ConferenceBooking.Services.BookingAPI.Controllers;
-
-[ApiController]
-[Route("[controller]")]
-public class WeatherForecastController : ControllerBase
+namespace ConferenceBooking.Services.BookingAPI.Controllers
 {
-    private static readonly string[] Summaries = new[]
-    {
-        "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-    };
 
-    private readonly ILogger<WeatherForecastController> _logger;
-
-    public WeatherForecastController(ILogger<WeatherForecastController> logger)
+    [ApiController]
+    [Route("api/[controller]")]
+    [Authorize]
+    public class TestController : ControllerBase
     {
-        _logger = logger;
-    }
+        private readonly ICurrentUserService _currentUser;
 
-    [HttpGet(Name = "GetWeatherForecast")]
-    public IEnumerable<WeatherForecast> Get()
-    {
-        return Enumerable.Range(1, 5).Select(index => new WeatherForecast
+        public TestController(ICurrentUserService currentUser)
         {
-            Date = DateTime.Now.AddDays(index),
-            TemperatureC = Random.Shared.Next(-20, 55),
-            Summary = Summaries[Random.Shared.Next(Summaries.Length)]
-        })
-        .ToArray();
+            _currentUser = currentUser;
+        }
+
+        [HttpGet("identity")]
+        public async Task<IActionResult> GetIdentity()
+        {
+            var profile = await _currentUser.GetProfileAsync();
+
+            return Ok(new
+            {
+                UserId = _currentUser.UserId,
+                DepartmentId = profile?.DepartmentId,
+                DisplayName = profile?.DisplayName,
+                IsAdmin = _currentUser.IsInRole("Admin")
+            });
+        }
     }
 }

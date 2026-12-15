@@ -438,15 +438,11 @@ namespace ConferenceBooking.Services.AuthAPI.Service
 
                 var emailPayload = new RegistrationRequestedEmailPayloadDto
                 {
-                    UserName = registrationRequest.RequestedDisplayName,
+                    UserName = string.IsNullOrWhiteSpace(registrationRequest.RequestedDisplayName) ? registrationRequest.RequestedUserName : registrationRequest.RequestedDisplayName,
 
-                    ApplicationReference =
-                        registrationRequest.RegistrationRequestId.ToString(),
+                    ApplicationReference = $"REG-{registrationRequest.RegistrationRequestId}",
 
-                    SubmittedOn =
-                        registrationRequest.SubmittedAtUtc.ToString(
-                            "dd MMM yyyy HH:mm 'UTC'",
-                            System.Globalization.CultureInfo.InvariantCulture)
+                    SubmittedOn =  registrationRequest.SubmittedAtUtc.ToString("dd MMM yyyy HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture)
                 };
 
                 await _emailNotificationService.EnqueueAsync(
@@ -468,7 +464,7 @@ namespace ConferenceBooking.Services.AuthAPI.Service
                     new
                     {
                         RegistrationRequestId =
-                            registrationRequest.RegistrationRequestId,
+                            $"REG-{registrationRequest.RegistrationRequestId}",
 
                         UserId = user.Id,
 
@@ -966,14 +962,37 @@ namespace ConferenceBooking.Services.AuthAPI.Service
                 _db.Tbl_RegistrationRequest
                     .Update(existingRequest);
 
-                // ---------------------------------------------------------
-                // 13. Save all changes
-                // ---------------------------------------------------------
+                // 13. Save registration, profile and role changes.
                 await _db.SaveChangesAsync();
 
-                // ---------------------------------------------------------
-                // 14. COMMIT
-                // ---------------------------------------------------------
+                // 14. Enqueue approval notification inside the same transaction.
+                if (!string.IsNullOrWhiteSpace(existingRequest.RequestedEmail))
+                {
+                    var reviewedOn = DateTime.UtcNow.ToString(
+                        "yyyy-MM-dd HH:mm 'UTC'");
+
+                    await _emailNotificationService.EnqueueAsync(
+                        EmailEventTypes.RegistrationApproved,
+                        existingRequest.RequestedEmail,
+                        new RegistrationApprovedEmailPayloadDto
+                        {
+                            UserName = string.IsNullOrWhiteSpace(existingRequest.RequestedDisplayName) ? existingRequest.RequestedUserName : existingRequest.RequestedDisplayName,
+                            ApplicationReference =
+                                $"REG-{existingRequest.RegistrationRequestId}",
+                            ReviewedOn = reviewedOn,
+                            DepartmentName = department.DepartmentName,
+                            RoleName = roleName,
+                            Remarks = existingRequest.ReviewRemarks ?? string.Empty
+                        });
+                }
+                else
+                {
+                    _logger.LogWarning(
+                        "Registration approval email skipped because applicant email is missing. RequestId={RequestId}",
+                        existingRequest.RegistrationRequestId);
+                }
+
+                // 15. Commit registration changes and email outbox together.
                 await transaction.CommitAsync();
 
                 _response.IsSuccess = true;
@@ -1084,7 +1103,16 @@ namespace ConferenceBooking.Services.AuthAPI.Service
                     }
 
 
-                    await _userManager.DeleteAsync(user);
+                    var deleteResult = await _userManager.DeleteAsync(user);
+
+                    if (!deleteResult.Succeeded)
+                    {
+                        throw new InvalidOperationException(
+                            "Could not delete the rejected registration account: " +
+                            string.Join(
+                                "; ",
+                                deleteResult.Errors.Select(x => x.Description)));
+                    }
                 }
 
                 // ---------------------------------------------------------
@@ -1105,14 +1133,36 @@ namespace ConferenceBooking.Services.AuthAPI.Service
                 _db.Tbl_RegistrationRequest
                     .Update(existingRequest);
 
-                // ---------------------------------------------------------
-                // 8. Save EVERYTHING
-                // ---------------------------------------------------------
+                // 8. Save rejection status and related changes.
                 await _db.SaveChangesAsync();
 
-                // ---------------------------------------------------------
-                // 9. COMMIT
-                // ---------------------------------------------------------
+                // 9. Enqueue rejection notification before committing.
+                // Use the stored registration email because the Identity user
+                // may already have been deleted.
+                if (!string.IsNullOrWhiteSpace(existingRequest.RequestedEmail))
+                {
+                    var reviewedOn = DateTime.UtcNow.ToString(
+                        "yyyy-MM-dd HH:mm 'UTC'");
+
+                    await _emailNotificationService.EnqueueAsync(
+                        EmailEventTypes.RegistrationRejected,
+                        existingRequest.RequestedEmail,
+                        new RegistrationRejectedEmailPayloadDto
+                        {
+                            UserName = string.IsNullOrWhiteSpace(existingRequest.RequestedDisplayName) ? existingRequest.RequestedUserName : existingRequest.RequestedDisplayName,
+                            ApplicationReference = $"REG-{existingRequest.RegistrationRequestId}",
+                            ReviewedOn = reviewedOn,
+                            Remarks = existingRequest.ReviewRemarks ?? string.Empty
+                        });
+                }
+                else
+                {
+                    _logger.LogWarning(
+                        "Registration rejection email skipped because applicant email is missing. RequestId={RequestId}",
+                        existingRequest.RegistrationRequestId);
+                }
+
+                // 10. Commit rejection and outbox record together.
                 await transaction.CommitAsync();
 
                 _response.IsSuccess = true;
@@ -1527,48 +1577,125 @@ namespace ConferenceBooking.Services.AuthAPI.Service
 
         public async Task<bool> AssignRole(string username, string roleName)
         {
-            if (string.Equals(roleName,"Admin",StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(username) ||
+                string.IsNullOrWhiteSpace(roleName))
             {
                 return false;
             }
-            var user = _db.ApplicationUsers.FirstOrDefault(u => u.UserName.ToLower() == username.ToLower());
-            if (user != null)
+
+            if (string.Equals(
+                roleName,
+                "Admin",
+                StringComparison.OrdinalIgnoreCase))
             {
-                var role = await _roleManager.FindByNameAsync(roleName);
+                return false;
+            }
 
-                if (role == null)
+            var user = await _userManager.FindByNameAsync(username.Trim());
+
+            if (user == null)
+            {
+                return false;
+            }
+
+            // Ensure the role exists.
+            var role = await _roleManager.FindByNameAsync(roleName);
+
+            if (role == null)
+            {
+                var roleResult = await _roleManager.CreateAsync(
+                    new IdentityRole(roleName));
+
+                if (!roleResult.Succeeded)
                 {
-                    var roleResult =
-                        await _roleManager.CreateAsync(
-                            new IdentityRole(roleName));
-
-                    if (!roleResult.Succeeded)
-                    {
-                        throw new InvalidOperationException();
-                    }
-
+                    // Recheck in case another request created it concurrently.
                     role = await _roleManager.FindByNameAsync(roleName);
-                }
 
-                await _userManager.AddToRoleAsync(user, roleName);
+                    if (role == null)
+                    {
+                        throw new InvalidOperationException(
+                            "Unable to create role '" + roleName + "': " +
+                            string.Join("; ",
+                                roleResult.Errors.Select(x => x.Description)));
+                    }
+                }
+            }
+
+            // Idempotency: do not add a role the user already has.
+            if (await _userManager.IsInRoleAsync(user, roleName))
+            {
                 return true;
             }
-            return false;
+
+            var assignmentResult = await _userManager.AddToRoleAsync(
+                user,
+                roleName);
+
+            if (!assignmentResult.Succeeded)
+            {
+                // A concurrent request may have assigned it.
+                if (await _userManager.IsInRoleAsync(user, roleName))
+                {
+                    return true;
+                }
+
+                throw new InvalidOperationException(
+                    "Unable to assign role '" + roleName + "': " +
+                    string.Join("; ",
+                        assignmentResult.Errors.Select(x => x.Description)));
+            }
+
+            return true;
         }
 
         public async Task<bool> RevokeRole(string username, string roleName)
         {
-            if (string.Equals(roleName, "Admin", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(username) ||
+                string.IsNullOrWhiteSpace(roleName))
             {
                 return false;
             }
-            var user = _db.ApplicationUsers.FirstOrDefault(u => u.UserName.ToLower() == username.ToLower());
-            if (user != null)
+
+            if (string.Equals(
+                roleName,
+                "Admin",
+                StringComparison.OrdinalIgnoreCase))
             {
-                await _userManager.RemoveFromRoleAsync(user, roleName);
+                return false;
+            }
+
+            var user = await _userManager.FindByNameAsync(username.Trim());
+
+            if (user == null)
+            {
+                return false;
+            }
+
+            // Idempotency: a missing role assignment is already revoked.
+            if (!await _userManager.IsInRoleAsync(user, roleName))
+            {
                 return true;
             }
-            return false;
+
+            var revokeResult = await _userManager.RemoveFromRoleAsync(
+                user,
+                roleName);
+
+            if (!revokeResult.Succeeded)
+            {
+                // Recheck in case another request already removed it.
+                if (!await _userManager.IsInRoleAsync(user, roleName))
+                {
+                    return true;
+                }
+
+                throw new InvalidOperationException(
+                    "Unable to revoke role '" + roleName + "': " +
+                    string.Join("; ",
+                        revokeResult.Errors.Select(x => x.Description)));
+            }
+
+            return true;
         }
 
         public ResponseDto GetRole(string userid)
@@ -1598,25 +1725,90 @@ namespace ConferenceBooking.Services.AuthAPI.Service
 
         public async Task<ResponseDto> ChangePassword(PasswordChangeDto model)
         {
-            var user = await _userManager.FindByIdAsync(model.UserID);
-            if (user != null)
+            if (model == null ||
+                string.IsNullOrWhiteSpace(model.UserID))
             {
-                var result = await _userManager.ChangePasswordAsync(user, model.OldPassword, model.NewPassword);
-                if (result.Succeeded)
+                _response.IsSuccess = false;
+                _response.Message = "Invalid password change request.";
+                return _response;
+            }
+
+            await using var transaction =
+                await _db.Database.BeginTransactionAsync();
+
+            try
+            {
+                var user =
+                    await _userManager.FindByIdAsync(model.UserID);
+
+                if (user == null)
                 {
-                    _response.Result = "Password Changed Successfully.";
+                    await transaction.RollbackAsync();
+
+                    _response.IsSuccess = false;
+                    _response.Message = "No user found!!!";
+
+                    return _response;
+                }
+
+                var result =
+                    await _userManager.ChangePasswordAsync(
+                        user,
+                        model.OldPassword,
+                        model.NewPassword);
+
+                if (!result.Succeeded)
+                {
+                    await transaction.RollbackAsync();
+
+                    _response.IsSuccess = false;
+                    _response.Message =
+                        result.Errors.FirstOrDefault()?.Description
+                        ?? "Password change failed.";
+
+                    return _response;
+                }
+
+                // Enqueue notification within the Identity transaction.
+                if (!string.IsNullOrWhiteSpace(user.Email))
+                {
+                    await _emailNotificationService.EnqueueAsync(
+                        EmailEventTypes.PasswordChanged,
+                        user.Email,
+                        new PasswordChangedEmailPayloadDto
+                        {
+                            UserName =
+                                user.UserName ?? user.Email,
+                            ChangedOn = DateTime.UtcNow.ToString(
+                                "yyyy-MM-dd HH:mm 'UTC'")
+                        });
                 }
                 else
                 {
-                    _response.IsSuccess = false;
-                    _response.Message = result.Errors.FirstOrDefault().Description;
+                    _logger.LogWarning(
+                        "Password changed but notification was skipped because user email is missing. UserId={UserId}",
+                        user.Id);
                 }
+
+                await transaction.CommitAsync();
+
+                _response.IsSuccess = true;
+                _response.Message = "Password Changed Successfully.";
+                _response.Result = null;
             }
-            else
+            catch (Exception ex)
             {
+                await transaction.RollbackAsync();
+
+                _logger.LogError(
+                    ex,
+                    "Password change operation failed. UserId={UserId}",
+                    model.UserID);
+
                 _response.IsSuccess = false;
-                _response.Message = "No user found!!!";
+                _response.Message = "Password change failed.";
             }
+
             return _response;
         }
 
@@ -2330,6 +2522,27 @@ namespace ConferenceBooking.Services.AuthAPI.Service
 
             await _db.SaveChangesAsync();
 
+            // Queue confirmation after the Identity password reset succeeds.
+            if (!string.IsNullOrWhiteSpace(user.Email))
+            {
+                await _emailNotificationService.EnqueueAsync(
+                    EmailEventTypes.PasswordResetSuccess,
+                    user.Email,
+                    new PasswordResetSuccessEmailPayloadDto
+                    {
+                        UserName = user.UserName ?? user.Email,
+                        ResetOn = DateTime.UtcNow.ToString(
+                            "yyyy-MM-dd HH:mm 'UTC'")
+                    });
+            }
+            else
+            {
+                _logger.LogWarning(
+                    "Password reset completed but confirmation email was skipped because user email is missing. UserId={UserId}",
+                    user.Id);
+            }
+
+            // Commit consumed reset token and notification together.
             await transaction.CommitAsync();
 
             _response.IsSuccess = true;

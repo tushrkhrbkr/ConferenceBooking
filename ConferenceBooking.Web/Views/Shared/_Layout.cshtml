@@ -113,6 +113,20 @@
                                 </span>
                             </a>
                         </li>
+                        <li class="side-nav-item">
+                            <a class="side-nav-link"
+                               asp-controller="EmailOperations"
+                               asp-action="Index">
+
+                                <span class="menu-icon">
+                                    <i class="ti ti-mail-cog"></i>
+                                </span>
+
+                                <span class="menu-text">
+                                    Email Operations
+                                </span>
+                            </a>
+                        </li>
                     }
                     <li class="side-nav-title">
                         Utilities
@@ -140,6 +154,51 @@
                             </ul>
                         </div>
                     </li>
+                    <li class="side-nav-item">
+                        <a aria-controls="sidebarFeedback" aria-expanded="false" class="side-nav-link" data-bs-toggle="collapse" href="#sidebarFeedback">
+                            <span class="menu-icon">
+                                <i class="ti ti-heart-rate-monitor"></i>
+                            </span>
+                            <span class="menu-text">
+                                Suggestions
+                            </span>
+                            <span class="menu-arrow">
+                            </span>
+                        </a>
+                        <div class="collapse" id="sidebarFeedback">
+                            <ul class="sub-menu">
+                                <li class="side-nav-item">
+                                    <a class="side-nav-link"
+                                       asp-controller="Feedback"
+                                       asp-action="Create">
+
+                                        <span class="menu-icon">
+                                            <i class="ti ti-message-2"></i>
+                                        </span>
+
+                                        <span class="menu-text">
+                                            Submit Suggestions
+                                        </span>
+                                    </a>
+                                </li>
+                                <li class="side-nav-item">
+                                    <a class="side-nav-link"
+                                       asp-controller="Feedback"
+                                       asp-action="MyFeedback">
+
+                                        <span class="menu-icon">
+                                            <i class="ti ti-list-details"></i>
+                                        </span>
+
+                                        <span class="menu-text">
+                                            My Suggestions
+                                        </span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </li>
+                    
                     
                 </ul>
                 <div class="clearfix">

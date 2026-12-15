@@ -1,0 +1,212 @@
+﻿@model ConferenceBooking.Web.Models.Feedback.FeedbackSubmissionCreateDto
+
+@using ConferenceBooking.Web.Models.Feedback
+
+@{
+    ViewData["Title"] = "Submit Feedback";
+
+    var applications =
+        ViewBag.Applications as List<FeedbackApplicationLookupDto>
+        ?? new List<FeedbackApplicationLookupDto>();
+}
+
+<div class="container-fluid">
+
+    <div class="row">
+        <div class="col-12">
+            <div class="page-title-box">
+                <h4 class="page-title">Submit Feedback</h4>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        Feedback Details
+                    </h5>
+                </div>
+
+                <div class="card-body">
+
+                    <form asp-controller="Feedback"
+                          asp-action="Create"
+                          method="post">
+
+                        @Html.AntiForgeryToken()
+
+                        <div asp-validation-summary="ModelOnly"
+                             class="text-danger mb-3">
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="FeedbackApplicationId"
+                                   class="form-label">
+                                Application
+                            </label>
+
+                            <select asp-for="FeedbackApplicationId"
+                                    class="form-select"
+                                    id="FeedbackApplicationId">
+
+                                <option value="">Select Application</option>
+
+                                @foreach (var application in applications)
+                                {
+                                    <option value="@application.FeedbackApplicationId">
+                                        @application.ApplicationName
+                                    </option>
+                                }
+                            </select>
+
+                            <span asp-validation-for="FeedbackApplicationId"
+                                  class="text-danger">
+                            </span>
+                        </div>
+
+                        <div class="mb-3" id="moduleContainer" style="display:none;">
+
+                            <label asp-for="FeedbackModuleId"
+                                   class="form-label">
+                                Module
+                            </label>
+
+                            <select asp-for="FeedbackModuleId"
+                                    class="form-select"
+                                    id="FeedbackModuleId">
+
+                                <option value="">Select Module (Optional)</option>
+
+                            </select>
+
+                            <span asp-validation-for="FeedbackModuleId"
+                                  class="text-danger">
+                            </span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Subject"
+                                   class="form-label">
+                                Subject
+                            </label>
+
+                            <input asp-for="Subject"
+                                   class="form-control"
+                                   maxlength="200"
+                                   placeholder="Enter feedback subject" />
+
+                            <span asp-validation-for="Subject"
+                                  class="text-danger">
+                            </span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Description"
+                                   class="form-label">
+                                Description
+                            </label>
+
+                            <textarea asp-for="Description"
+                                      class="form-control"
+                                      rows="6"
+                                      maxlength="5000"
+                                      placeholder="Describe your feedback in detail">
+                            </textarea>
+
+                            <span asp-validation-for="Description"
+                                  class="text-danger">
+                            </span>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2">
+
+                            <a asp-controller="Home"
+                               asp-action="Index"
+                               class="btn btn-light">
+                                Cancel
+                            </a>
+
+                            <button type="submit"
+                                    class="btn btn-primary">
+                                <i class="ti ti-send me-1"></i>
+                                Submit Feedback
+                            </button>
+
+                        </div>
+
+                    </form>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        $(document).ready(function () {
+
+            $("#FeedbackApplicationId").on("change", function () {
+
+                var applicationId = $(this).val();
+
+                var moduleDropdown = $("#FeedbackModuleId");
+                var moduleContainer = $("#moduleContainer");
+
+                moduleDropdown.empty();
+                moduleDropdown.append(
+                    $("<option></option>")
+                        .val("")
+                        .text("Select Module (Optional)")
+                );
+
+                if (!applicationId) {
+                    moduleContainer.hide();
+                    return;
+                }
+
+                $.ajax({
+                    url: '@Url.Action("GetModules", "Feedback")',
+                    type: "GET",
+                    data: { applicationId: applicationId },
+
+                    success: function (modules) {
+
+                        if (modules && modules.length > 0) {
+
+                            $.each(modules, function (index, module) {
+
+                                moduleDropdown.append(
+                                    $("<option></option>")
+                                        .val(module.feedbackModuleId)
+                                        .text(module.moduleName)
+                                );
+                            });
+
+                            moduleContainer.show();
+                        }
+                        else {
+                            moduleContainer.hide();
+                        }
+                    },
+
+                    error: function () {
+                        moduleContainer.hide();
+
+                        toastr.error(
+                            "Unable to load modules for the selected application."
+                        );
+                    }
+                });
+            });
+
+        });
+    </script>
+}

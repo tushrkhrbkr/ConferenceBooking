@@ -1,0 +1,154 @@
+﻿@model ConferenceBooking.Web.Models.Feedback.FeedbackSubmissionListDto
+@using ConferenceBooking.Web.Models.Feedback
+
+@{
+    ViewData["Title"] = "Feedback Details";
+
+    var history =
+        ViewBag.History as FeedbackSubmissionHistoryDto;
+
+    var statusClass = Model.CurrentStatus?.ToLower() switch
+    {
+        "open" => "bg-warning-subtle text-warning",
+        "stashed" => "bg-info-subtle text-info",
+        "resolved" => "bg-success-subtle text-success",
+        "trash" => "bg-danger-subtle text-danger",
+        _ => "bg-secondary-subtle text-secondary"
+    };
+}
+
+<div class="container-fluid">
+
+    <div class="page-title-box d-flex justify-content-between align-items-center">
+        <h4 class="page-title">Feedback Details</h4>
+
+        <a asp-action="MyFeedback"
+           class="btn btn-light">
+            <i class="ti ti-arrow-left me-1"></i>
+            Back to My Feedback
+        </a>
+    </div>
+
+    <!-- Submission Details -->
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between">
+            <h5 class="card-title mb-0">
+                Submission Information
+            </h5>
+
+            <span class="badge @statusClass">
+                @Model.CurrentStatus
+            </span>
+        </div>
+
+        <div class="card-body">
+
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <label class="text-muted">Reference Number</label>
+                    <h6>@Model.FeedbackNumber</h6>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="text-muted">Application</label>
+                    <h6>@Model.ApplicationName</h6>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="text-muted">Module</label>
+                    <h6>@(Model.ModuleName ?? "-")</h6>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="text-muted">Submitted On</label>
+                    <h6>
+                        @Model.SubmittedAtUtc.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")
+                    </h6>
+                </div>
+
+                <div class="col-md-8">
+                    <label class="text-muted">Subject</label>
+                    <h6>@Model.Subject</h6>
+                </div>
+
+                <div class="col-12">
+                    <hr />
+                    <label class="text-muted">Description</label>
+
+                    <div class="p-3 bg-light rounded">
+                        <div style="white-space: pre-wrap">@Model.Description</div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Status History -->
+
+    <div class="card mt-3">
+
+        <div class="card-header">
+            <h5 class="card-title mb-0">
+                <i class="ti ti-history me-1"></i>
+                Status History
+            </h5>
+        </div>
+
+        <div class="card-body">
+
+            @if (history?.StatusHistory == null ||
+                        !history.StatusHistory.Any())
+            {
+                <div class="text-muted text-center py-3">
+                    No status history available.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Date & Time</th>
+                                <th>Previous Status</th>
+                                <th>New Status</th>
+                                <th>Remarks</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var item in history.StatusHistory
+                                                    .OrderBy(x => x.ActionAtUtc))
+                            {
+                                <tr>
+                                    <td>
+                                        @item.ActionAtUtc.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")
+                                    </td>
+
+                                    <td>
+                                        @(item.PreviousStatus ?? "-")
+                                    </td>
+
+                                    <td>
+                                        <strong>@item.NewStatus</strong>
+                                    </td>
+
+                                    <td>
+                                        @(item.ActionRemarks ?? "-")
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                </div>
+            }
+
+        </div>
+    </div>
+
+</div>

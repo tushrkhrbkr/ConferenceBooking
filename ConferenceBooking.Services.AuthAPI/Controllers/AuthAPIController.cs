@@ -1,11 +1,13 @@
 ﻿using AutoMapper;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using ConferenceBooking.Services.AuthAPI.Data;
 using ConferenceBooking.Services.AuthAPI.Models;
 using ConferenceBooking.Services.AuthAPI.Models.Dto;
 using ConferenceBooking.Services.AuthAPI.Service.IService;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace ConferenceBooking.Services.AuthAPI.Controllers
 {
@@ -18,12 +20,14 @@ namespace ConferenceBooking.Services.AuthAPI.Controllers
         private readonly ApplicationDbContext _db;
         protected ResponseDto _response;
         private IMapper _mapper;
-        public AuthAPIController(IAuthService authService, IMapper mapper, ApplicationDbContext db)
+        private readonly IConfiguration _configuration;
+        public AuthAPIController(IAuthService authService, IMapper mapper, ApplicationDbContext db, IConfiguration configuration)
         {
             _authService = authService;
             _response = new();
             _db = db;
-            _mapper= mapper;           
+            _mapper= mapper;
+            _configuration = configuration;
         }
 
         [HttpPost("register")]
@@ -351,6 +355,207 @@ namespace ConferenceBooking.Services.AuthAPI.Controllers
                 return BadRequest(response);
 
             return Ok(response);
+        }
+
+        private IActionResult? ValidateInternalServiceRequest(
+    out string allowedRole)
+        {
+            allowedRole = string.Empty;
+
+            var serviceName =
+                Request.Headers["X-Internal-Service"].ToString();
+
+            var suppliedKey =
+                Request.Headers["X-Internal-Api-Key"].ToString();
+
+            string configurationKey;
+
+            switch (serviceName)
+            {
+                case "FeedbackAPI":
+                    configurationKey =
+                        "InternalServiceAuth:FeedbackApiKey";
+                    allowedRole = "SubAdminF";
+                    break;
+
+                case "ReportAPI":
+                    configurationKey =
+                        "InternalServiceAuth:ReportApiKey";
+                    allowedRole = "SubAdminR";
+                    break;
+
+                default:
+                    return Unauthorized(new ResponseDto
+                    {
+                        IsSuccess = false,
+                        Message = "Unrecognized internal service."
+                    });
+            }
+
+            var configuredKey =
+                _configuration[configurationKey];
+
+            if (string.IsNullOrWhiteSpace(configuredKey))
+            {
+                return StatusCode(
+                    StatusCodes.Status503ServiceUnavailable,
+                    new ResponseDto
+                    {
+                        IsSuccess = false,
+                        Message = "Internal service authentication is not configured."
+                    });
+            }
+
+            if (string.IsNullOrWhiteSpace(suppliedKey))
+            {
+                return Unauthorized(new ResponseDto
+                {
+                    IsSuccess = false,
+                    Message = "Internal service credentials are required."
+                });
+            }
+
+            var expectedBytes =
+                Encoding.UTF8.GetBytes(configuredKey);
+
+            var suppliedBytes =
+                Encoding.UTF8.GetBytes(suppliedKey);
+
+            if (expectedBytes.Length != suppliedBytes.Length ||
+                !CryptographicOperations.FixedTimeEquals(
+                    expectedBytes,
+                    suppliedBytes))
+            {
+                return Unauthorized(new ResponseDto
+                {
+                    IsSuccess = false,
+                    Message = "Invalid internal service credentials."
+                });
+            }
+
+            return null;
+        }
+
+        [AllowAnonymous]
+        [HttpPost("internal/roles/assign")]
+        public async Task<IActionResult> AssignInternalRole(
+            [FromBody] InternalRoleRequestDto request)
+        {
+            var authError =
+                ValidateInternalServiceRequest(out var allowedRole);
+
+            if (authError != null)
+                return authError;
+
+            if (request == null ||
+                string.IsNullOrWhiteSpace(request.UserName) ||
+                string.IsNullOrWhiteSpace(request.RoleName))
+            {
+                return BadRequest(new ResponseDto
+                {
+                    IsSuccess = false,
+                    Message = "Username and role name are required."
+                });
+            }
+
+            if (!string.Equals(
+                request.RoleName.Trim(),
+                allowedRole,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                return Forbid();
+            }
+
+            try
+            {
+                var result = await _authService.AssignRole(
+                    request.UserName.Trim(),
+                    allowedRole);
+
+                if (!result)
+                {
+                    return NotFound(new ResponseDto
+                    {
+                        IsSuccess = false,
+                        Message = "User not found or role assignment failed."
+                    });
+                }
+
+                return Ok(new ResponseDto
+                {
+                    IsSuccess = true,
+                    Message = $"{allowedRole} role assigned successfully."
+                });
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new ResponseDto
+                {
+                    IsSuccess = false,
+                    Message = "An error occurred while assigning the role."
+                });
+            }
+        }
+
+        [AllowAnonymous]
+        [HttpPost("internal/roles/revoke")]
+        public async Task<IActionResult> RevokeInternalRole(
+            [FromBody] InternalRoleRequestDto request)
+        {
+            var authError =
+                ValidateInternalServiceRequest(out var allowedRole);
+
+            if (authError != null)
+                return authError;
+
+            if (request == null ||
+                string.IsNullOrWhiteSpace(request.UserName) ||
+                string.IsNullOrWhiteSpace(request.RoleName))
+            {
+                return BadRequest(new ResponseDto
+                {
+                    IsSuccess = false,
+                    Message = "Username and role name are required."
+                });
+            }
+
+            if (!string.Equals(
+                request.RoleName.Trim(),
+                allowedRole,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                return Forbid();
+            }
+
+            try
+            {
+                var result = await _authService.RevokeRole(
+                    request.UserName.Trim(),
+                    allowedRole);
+
+                if (!result)
+                {
+                    return NotFound(new ResponseDto
+                    {
+                        IsSuccess = false,
+                        Message = "User not found or role revocation failed."
+                    });
+                }
+
+                return Ok(new ResponseDto
+                {
+                    IsSuccess = true,
+                    Message = $"{allowedRole} role revoked successfully."
+                });
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new ResponseDto
+                {
+                    IsSuccess = false,
+                    Message = "An error occurred while revoking the role."
+                });
+            }
         }
 
     }
