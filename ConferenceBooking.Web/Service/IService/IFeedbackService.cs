@@ -1,6 +1,6 @@
 ﻿
 using ConferenceBooking.Web.Models;
-using ConferenceBooking.Web.Models.Feedbaack;
+using ConferenceBooking.Web.Models.Feedback;
 
 namespace ConferenceBooking.Web.Service.IService
 {

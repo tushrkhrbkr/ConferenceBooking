@@ -1,5 +1,5 @@
 ﻿
-namespace ConferenceBooking.Web.Models.Feedbaack
+namespace ConferenceBooking.Web.Models.Feedback
 {
     public class FeedbackSubmissionCreateDto
     {

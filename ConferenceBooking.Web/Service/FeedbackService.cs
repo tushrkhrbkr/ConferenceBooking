@@ -1,5 +1,6 @@
 ﻿
 using ConferenceBooking.Web.Models;
+using ConferenceBooking.Web.Models.Feedback;
 using ConferenceBooking.Web.Service.IService;
 using ConferenceBooking.Web.Utility;
 
