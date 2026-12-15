@@ -1,4 +1,5 @@
-﻿using ConferenceBooking.Web.Models.Feedback;
+﻿using ConferenceBooking.Web.Models;
+using ConferenceBooking.Web.Models.Feedback;
 using ConferenceBooking.Web.Service.IService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,13 +11,16 @@ namespace ConferenceBooking.Web.Controllers
     public class FeedbackController : Controller
     {
         private readonly IFeedbackService _feedbackService;
+        private readonly IUpDownloadService _upDownloadService;
         private readonly ILogger<FeedbackController> _logger;
 
         public FeedbackController(
             IFeedbackService feedbackService,
+            IUpDownloadService upDownloadService,
             ILogger<FeedbackController> logger)
         {
             _feedbackService = feedbackService;
+            _upDownloadService = upDownloadService;
             _logger = logger;
         }
 
@@ -141,29 +145,85 @@ namespace ConferenceBooking.Web.Controllers
 
             try
             {
+                // Step 1: Create feedback submission
                 var response =
                     await _feedbackService.CreateSubmissionAsync(request);
 
-                if (response?.IsSuccess == true)
+                if (response?.IsSuccess != true || response.Result == null)
                 {
-                    TempData["success"] =
-                        "Your feedback has been submitted successfully.";
+                    TempData["error"] =
+                        response?.Message ?? "Unable to submit feedback.";
 
-                    return RedirectToAction(nameof(Create));
+                    await LoadApplicationsAsync();
+                    return View(request);
                 }
 
-                TempData["error"] =
-                    response?.Message ??
-                    "Unable to submit feedback.";
+                var submission =
+                    JsonConvert.DeserializeObject<FeedbackSubmissionListDto>(
+                        JsonConvert.SerializeObject(response.Result));
 
-                await LoadApplicationsAsync();
-                return View(request);
+                if (submission == null ||
+                    submission.FeedbackSubmissionId <= 0)
+                {
+                    TempData["error"] =
+                        "Feedback was submitted, but its reference could not be retrieved.";
+
+                    return RedirectToAction(nameof(MyFeedback));
+                }
+
+                // Step 2: Upload attachments, if provided
+                var files = request.Attachments?
+                    .Where(x => x != null && x.Length > 0)
+                    .ToList() ?? new List<IFormFile>();
+
+                if (files.Any())
+                {
+                    var documents = new List<FeedbackDocumentsDto>();
+
+                    foreach (var file in files)
+                    {
+                        using var memoryStream = new MemoryStream();
+
+                        await file.CopyToAsync(memoryStream);
+
+                        documents.Add(new FeedbackDocumentsDto
+                        {
+                            ReferenceID = submission.FeedbackSubmissionId,
+                            DocumentName = Path.GetFileName(file.FileName),
+                            DocumentData = memoryStream.ToArray(),
+                            DocumentType = file.ContentType
+                        });
+                    }
+
+                    var uploadResponse =
+                        await _upDownloadService.UploadFeedbackDocument(documents);
+
+                    if (uploadResponse?.IsSuccess != true)
+                    {
+                        _logger.LogWarning(
+                            "Feedback {FeedbackId} was created, but attachment upload failed: {Message}",
+                            submission.FeedbackSubmissionId,
+                            uploadResponse?.Message);
+
+                        TempData["warning"] =
+                            $"Feedback {submission.FeedbackNumber} was submitted, " +
+                            "but one or more attachments could not be uploaded. " +
+                            "Please contact the administrator.";
+
+                        return RedirectToAction(nameof(MyFeedback));
+                    }
+                }
+
+                TempData["success"] =
+                    files.Any()
+                        ? $"Feedback {submission.FeedbackNumber} submitted successfully with attachments."
+                        : $"Feedback {submission.FeedbackNumber} submitted successfully.";
+
+                return RedirectToAction(nameof(MyFeedback));
             }
             catch (Exception ex)
             {
-                _logger.LogError(
-                    ex,
-                    "Feedback submission failed.");
+                _logger.LogError(ex, "Feedback submission failed.");
 
                 TempData["error"] =
                     "An error occurred while submitting feedback.";
@@ -252,6 +312,18 @@ namespace ConferenceBooking.Web.Controllers
 
                 ViewBag.History = history;
 
+                var documentResponse =  await _upDownloadService.GetFeedbackDocumentMetadata(id, "Tbl_Feedback_DocumentRepository");
+
+                var attachments =
+                    documentResponse?.IsSuccess == true &&
+                    documentResponse.Result != null
+                        ? JsonConvert.DeserializeObject<List<FeedbackDocumentMetadataDto>>(
+                            JsonConvert.SerializeObject(documentResponse.Result))
+                          ?? new List<FeedbackDocumentMetadataDto>()
+                        : new List<FeedbackDocumentMetadataDto>();
+
+                ViewBag.Attachments = attachments;
+
                 return View(submission);
             }
             catch (Exception ex)
@@ -263,6 +335,79 @@ namespace ConferenceBooking.Web.Controllers
                     "Unable to retrieve feedback details.";
 
                 return RedirectToAction(nameof(MyFeedback));
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> DownloadAttachment(Guid documentId)
+        {
+            if (documentId == Guid.Empty)
+                return BadRequest();
+
+            try
+            {
+                // Retrieve the document first, then verify ownership.
+                var documentResponse =
+                    await _upDownloadService.GetFeedbackDocumentById(documentId);
+
+                if (documentResponse?.IsSuccess != true ||
+                    documentResponse.Result == null)
+                {
+                    return NotFound("Attachment not found.");
+                }
+
+                var document =
+                    JsonConvert.DeserializeObject<FeedbackDocumentDownloadDto>(
+                        JsonConvert.SerializeObject(documentResponse.Result));
+
+                if (document == null ||
+                    document.DocumentData == null ||
+                    document.DocumentData.Length == 0)
+                {
+                    return NotFound("Attachment data is unavailable.");
+                }
+
+                // Do not use a client-supplied submission ID for authorization.
+                // Resolve the document's ReferenceID from the returned document.
+                var fullDocument =
+                    JsonConvert.DeserializeObject<FeedbackDocumentsDto>(
+                        JsonConvert.SerializeObject(documentResponse.Result));
+
+                if (fullDocument == null || fullDocument.ReferenceID <= 0)
+                    return NotFound();
+
+                var ownerResponse =
+                    await _feedbackService.GetMySubmissionByIdAsync(
+                        fullDocument.ReferenceID);
+
+                if (ownerResponse?.IsSuccess != true ||
+                    ownerResponse.Result == null)
+                    return Forbid();
+
+                var fileName = Path.GetFileName(
+                    document.DocumentName ?? "attachment");
+
+                var contentType = document.DocumentType;
+
+                if (string.IsNullOrWhiteSpace(contentType) ||
+                    contentType == "application/octet-stream")
+                {
+                    contentType = "application/octet-stream";
+                }
+
+                return File(
+                    document.DocumentData,
+                    contentType,
+                    fileName);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Unable to download feedback attachment {DocumentId}",
+                    documentId);
+
+                return StatusCode(500, "Unable to download attachment.");
             }
         }
 

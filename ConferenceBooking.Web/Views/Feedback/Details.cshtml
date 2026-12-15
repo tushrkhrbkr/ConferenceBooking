@@ -1,6 +1,10 @@
 ﻿@model ConferenceBooking.Web.Models.Feedback.FeedbackSubmissionListDto
 @using ConferenceBooking.Web.Models.Feedback
-
+@{
+    var attachments =
+        ViewBag.Attachments as List<FeedbackDocumentMetadataDto>
+        ?? new List<FeedbackDocumentMetadataDto>();
+}
 @{
     ViewData["Title"] = "Feedback Details";
 
@@ -83,6 +87,65 @@
                 </div>
 
             </div>
+        </div>
+    </div>
+
+    <!-- Attachments -->
+
+    <div class="card mt-3">
+        <div class="card-header">
+            <h5 class="card-title mb-0">
+                <i class="ti ti-paperclip me-1"></i>
+                Attachments
+            </h5>
+        </div>
+
+        <div class="card-body">
+            @if (!attachments.Any())
+            {
+                <div class="text-muted text-center py-3">
+                    No attachments available.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Document Name</th>
+                                <th>File Type</th>
+                                <th>Uploaded On</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var file in attachments)
+                            {
+                                <tr>
+                                    <td>
+                                        <i class="ti ti-file me-1"></i>
+                                        @file.DocumentName
+                                    </td>
+                                    <td>@file.DocumentType</td>
+                                    <td>
+                                        @(file.UploadedOn?.ToLocalTime()
+                                                                        .ToString("dd-MMM-yyyy HH:mm") ?? "-")
+                            </td>
+                            <td class="text-end">
+                                <a asp-action="DownloadAttachment"
+                                   asp-route-documentId="@file.DocumentID"
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="ti ti-download me-1"></i>
+                                    Download
+                                </a>
+                            </td>
+                        </tr>
+                                                }
+                        </tbody>
+                    </table>
+                </div>
+            }
         </div>
     </div>
 

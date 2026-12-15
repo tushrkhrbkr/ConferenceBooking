@@ -34,7 +34,8 @@
 
                     <form asp-controller="Feedback"
                           asp-action="Create"
-                          method="post">
+                          method="post"
+                          enctype="multipart/form-data">
 
                         @Html.AntiForgeryToken()
 
@@ -117,6 +118,27 @@
                             </textarea>
 
                             <span asp-validation-for="Description"
+                                  class="text-danger">
+                            </span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Attachments" class="form-label">
+                                Attach Documents (Optional)
+                            </label>
+
+                            <input asp-for="Attachments"
+                                   type="file"
+                                   class="form-control"
+                                   multiple
+                                   accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" />
+
+                            <small class="text-muted">
+                                Allowed formats: PDF, DOC, DOCX, XLS, XLSX, JPG, JPEG and PNG.
+                                Maximum file size is governed by the document upload configuration.
+                            </small>
+
+                            <span asp-validation-for="Attachments"
                                   class="text-danger">
                             </span>
                         </div>

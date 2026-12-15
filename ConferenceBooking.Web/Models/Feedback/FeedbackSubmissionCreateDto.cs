@@ -1,4 +1,5 @@
-﻿
+﻿using Microsoft.AspNetCore.Http;
+
 namespace ConferenceBooking.Web.Models.Feedback
 {
     public class FeedbackSubmissionCreateDto
@@ -10,5 +11,7 @@ namespace ConferenceBooking.Web.Models.Feedback
         public string Subject { get; set; } = string.Empty;
 
         public string Description { get; set; } = string.Empty;
+
+        public List<IFormFile> Attachments { get; set; } = new();
     }
 }
