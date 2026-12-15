@@ -83,5 +83,85 @@ namespace ConferenceBooking.Web.Service
                       $"/api/feedback/submissions/{feedbackSubmissionId}/history"
             });
         }
+
+        public async Task<ResponseDto?> GetMonitorSubmissionsAsync(
+    int? feedbackApplicationId = null,
+    string? status = null,
+    string? category = null,
+    string? searchTerm = null,
+    DateTime? fromDate = null,
+    DateTime? toDate = null,
+    int pageNumber = 1,
+    int pageSize = 20)
+        {
+            var query = System.Web.HttpUtility.ParseQueryString(string.Empty);
+
+            if (feedbackApplicationId.HasValue)
+                query["feedbackApplicationId"] = feedbackApplicationId.Value.ToString();
+
+            if (!string.IsNullOrWhiteSpace(status))
+                query["status"] = status;
+
+            if (!string.IsNullOrWhiteSpace(category))
+                query["category"] = category;
+
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+                query["searchTerm"] = searchTerm;
+
+            if (fromDate.HasValue)
+                query["fromDate"] = fromDate.Value.ToString("yyyy-MM-dd");
+
+            if (toDate.HasValue)
+                query["toDate"] = toDate.Value.ToString("yyyy-MM-dd");
+
+            query["pageNumber"] = pageNumber.ToString();
+            query["pageSize"] = pageSize.ToString();
+
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.GET,
+                Url = SD.FeedbackAPIBase +
+                      "/api/feedback/monitor/submissions?" + query
+            });
+        }
+
+        public async Task<ResponseDto?> GetMonitorSubmissionByIdAsync(long id)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.GET,
+                Url = SD.FeedbackAPIBase +
+                      $"/api/feedback/monitor/submissions/{id}"
+            });
+        }
+
+        public async Task<ResponseDto?> GetDashboardSummaryAsync(
+            int? feedbackApplicationId = null)
+        {
+            var url = SD.FeedbackAPIBase +
+                      "/api/feedback/monitor/dashboard-summary";
+
+            if (feedbackApplicationId.HasValue)
+                url += $"?feedbackApplicationId={feedbackApplicationId.Value}";
+
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.GET,
+                Url = url
+            });
+        }
+
+        public async Task<ResponseDto?> UpdateSubmissionWorkflowAsync(
+            long id,
+            FeedbackSubmissionWorkflowUpdateDto request)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.PUT,
+                Url = SD.FeedbackAPIBase +
+                      $"/api/feedback/monitor/submissions/{id}/workflow",
+                Data = request
+            });
+        }
     }
 }

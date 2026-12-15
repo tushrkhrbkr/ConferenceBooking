@@ -23,5 +23,24 @@ namespace ConferenceBooking.Web.Service.IService
 
         Task<ResponseDto?> GetSubmissionHistoryAsync(
             long feedbackSubmissionId);
+
+        Task<ResponseDto?> GetMonitorSubmissionsAsync(
+            int? feedbackApplicationId = null,
+            string? status = null,
+            string? category = null,
+            string? searchTerm = null,
+            DateTime? fromDate = null,
+            DateTime? toDate = null,
+            int pageNumber = 1,
+            int pageSize = 20);
+
+        Task<ResponseDto?> GetMonitorSubmissionByIdAsync(long id);
+
+        Task<ResponseDto?> GetDashboardSummaryAsync(
+            int? feedbackApplicationId = null);
+
+        Task<ResponseDto?> UpdateSubmissionWorkflowAsync(
+            long id,
+            FeedbackSubmissionWorkflowUpdateDto request);
     }
 }
