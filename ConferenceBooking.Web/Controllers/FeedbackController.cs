@@ -210,6 +210,7 @@ namespace ConferenceBooking.Web.Controllers
             }
         }
 
+
         [HttpGet]
         public async Task<IActionResult> Details(long id)
         {
@@ -239,9 +240,17 @@ namespace ConferenceBooking.Web.Controllers
                 var historyResponse =
                     await _feedbackService.GetSubmissionHistoryAsync(id);
 
-                ViewBag.History = historyResponse?.IsSuccess == true
-                    ? historyResponse.Result
-                    : null;
+                FeedbackSubmissionHistoryDto? history = null;
+
+                if (historyResponse?.IsSuccess == true &&
+                    historyResponse.Result != null)
+                {
+                    history =
+                        JsonConvert.DeserializeObject<FeedbackSubmissionHistoryDto>(
+                            JsonConvert.SerializeObject(historyResponse.Result));
+                }
+
+                ViewBag.History = history;
 
                 return View(submission);
             }
@@ -256,6 +265,7 @@ namespace ConferenceBooking.Web.Controllers
                 return RedirectToAction(nameof(MyFeedback));
             }
         }
+
 
         private async Task LoadApplicationsAsync()
         {
