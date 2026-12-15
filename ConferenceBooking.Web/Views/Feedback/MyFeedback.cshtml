@@ -68,6 +68,7 @@
                                         <th>Subject</th>
                                         <th>Submitted On</th>
                                         <th>Status</th>
+                                        <th>Action</th>
                                     </tr>
                                 </thead>
 
@@ -114,6 +115,15 @@
                                                 <span class="badge @statusClass">
                                                     @item.CurrentStatus
                                                 </span>
+                                            </td>
+                                            <td>
+                                                <a asp-controller="Feedback"
+                                                   asp-action="Details"
+                                                   asp-route-id="@item.FeedbackSubmissionId"
+                                                   class="btn btn-sm btn-soft-primary">
+                                                    <i class="ti ti-eye me-1"></i>
+                                                    View
+                                                </a>
                                             </td>
                                         </tr>
                                                                 }
