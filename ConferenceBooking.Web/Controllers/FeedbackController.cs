@@ -173,6 +173,43 @@ namespace ConferenceBooking.Web.Controllers
             }
         }
 
+        [HttpGet]
+        public async Task<IActionResult> MyFeedback()
+        {
+            try
+            {
+                var response =
+                    await _feedbackService.GetMySubmissionsAsync();
+
+                if (response?.IsSuccess != true)
+                {
+                    TempData["error"] =
+                        response?.Message ??
+                        "Unable to retrieve your feedback submissions.";
+
+                    return View(new List<FeedbackSubmissionListDto>());
+                }
+
+                var submissions =
+                    JsonConvert.DeserializeObject<List<FeedbackSubmissionListDto>>(
+                        JsonConvert.SerializeObject(response.Result))
+                    ?? new List<FeedbackSubmissionListDto>();
+
+                return View(submissions);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Unable to retrieve feedback submissions for the current user.");
+
+                TempData["error"] =
+                    "Your feedback submissions are temporarily unavailable.";
+
+                return View(new List<FeedbackSubmissionListDto>());
+            }
+        }
+
         private async Task LoadApplicationsAsync()
         {
             var response =
