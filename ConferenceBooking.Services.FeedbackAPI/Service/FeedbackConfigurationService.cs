@@ -72,17 +72,23 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
             return response;
         }
 
+
         public async Task<ResponseDto> GetApplicationAsync(
-            int feedbackApplicationId)
+            int feedbackApplicationId,
+            bool includeInactive = false)
         {
             var response = new ResponseDto();
 
             try
             {
-                var application = await _db.FeedbackApplications
+                var query = _db.FeedbackApplications
                     .AsNoTracking()
-                    .Where(x =>
-                        x.FeedbackApplicationId == feedbackApplicationId)
+                    .Where(x => x.FeedbackApplicationId == feedbackApplicationId);
+
+                if (!includeInactive)
+                    query = query.Where(x => x.IsActive);
+
+                var application = await query
                     .Select(x => new FeedbackApplicationDto
                     {
                         FeedbackApplicationId = x.FeedbackApplicationId,
@@ -119,6 +125,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
 
             return response;
         }
+
 
         public async Task<ResponseDto> CreateApplicationAsync(
             FeedbackApplicationUpsertDto request)
@@ -378,9 +385,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Services
 
             try
             {
-                var applicationExists = await _db.FeedbackApplications
-                    .AnyAsync(x =>
-                        x.FeedbackApplicationId == feedbackApplicationId);
+                var applicationExists = await _db.FeedbackApplications.AnyAsync(x => x.FeedbackApplicationId == feedbackApplicationId && (includeInactive || x.IsActive));
 
                 if (!applicationExists)
                 {

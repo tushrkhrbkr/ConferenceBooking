@@ -7,7 +7,10 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service.IService
         Task<ResponseDto> GetApplicationsAsync(
             bool includeInactive = false);
 
-        Task<ResponseDto> GetApplicationAsync(int id);
+        Task<ResponseDto> GetApplicationAsync(
+            int id,
+            bool includeInactive = false);
+
 
         Task<ResponseDto> CreateApplicationAsync(
             FeedbackApplicationUpsertDto request);

@@ -1,4 +1,5 @@
-﻿using ConferenceBooking.Services.FeedbackAPI.Models.Dto;
+﻿
+using ConferenceBooking.Services.FeedbackAPI.Models.Dto;
 using ConferenceBooking.Services.FeedbackAPI.Service.IService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +8,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
 {
     [Route("api/feedback/configuration")]
     [ApiController]
-    [Authorize(Policy = "FeedbackAdmin")]
+    [Authorize]
     public class FeedbackConfigurationController : ControllerBase
     {
         private readonly IFeedbackConfigurationService _service;
@@ -22,21 +23,30 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
         public async Task<IActionResult> GetApplications(
             [FromQuery] bool includeInactive = false)
         {
+            if (includeInactive && !User.IsInRole("AdminF"))
+                return Forbid();
+
             var result = await _service.GetApplicationsAsync(includeInactive);
             return ProcessResult(result);
         }
 
         [HttpGet("applications/{feedbackApplicationId:int}")]
         public async Task<IActionResult> GetApplication(
-            int feedbackApplicationId)
+            int feedbackApplicationId,
+            [FromQuery] bool includeInactive = false)
         {
+            if (includeInactive && !User.IsInRole("AdminF"))
+                return Forbid();
+
             var result = await _service.GetApplicationAsync(
-                feedbackApplicationId);
+                feedbackApplicationId,
+                includeInactive);
 
             return ProcessResult(result);
         }
 
         [HttpPost("applications")]
+        [Authorize(Policy = "FeedbackAdmin")]
         public async Task<IActionResult> CreateApplication(
             [FromBody] FeedbackApplicationUpsertDto request)
         {
@@ -45,6 +55,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
         }
 
         [HttpPut("applications/{feedbackApplicationId:int}")]
+        [Authorize(Policy = "FeedbackAdmin")]
         public async Task<IActionResult> UpdateApplication(
             int feedbackApplicationId,
             [FromBody] FeedbackApplicationUpsertDto request)
@@ -57,6 +68,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
         }
 
         [HttpPut("applications/{feedbackApplicationId:int}/status")]
+        [Authorize(Policy = "FeedbackAdmin")]
         public async Task<IActionResult> SetApplicationStatus(
             int feedbackApplicationId,
             [FromBody] FeedbackStatusUpdateDto request)
@@ -73,6 +85,9 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
             int feedbackApplicationId,
             [FromQuery] bool includeInactive = false)
         {
+            if (includeInactive && !User.IsInRole("AdminF"))
+                return Forbid();
+
             var result = await _service.GetModulesAsync(
                 feedbackApplicationId,
                 includeInactive);
@@ -81,6 +96,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
         }
 
         [HttpPost("applications/{feedbackApplicationId:int}/modules")]
+        [Authorize(Policy = "FeedbackAdmin")]
         public async Task<IActionResult> CreateModule(
             int feedbackApplicationId,
             [FromBody] FeedbackModuleUpsertDto request)
@@ -93,6 +109,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
         }
 
         [HttpPut("modules/{feedbackModuleId:int}")]
+        [Authorize(Policy = "FeedbackAdmin")]
         public async Task<IActionResult> UpdateModule(
             int feedbackModuleId,
             [FromBody] FeedbackModuleUpsertDto request)
@@ -105,6 +122,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
         }
 
         [HttpPut("modules/{feedbackModuleId:int}/status")]
+        [Authorize(Policy = "FeedbackAdmin")]
         public async Task<IActionResult> SetModuleStatus(
             int feedbackModuleId,
             [FromBody] FeedbackStatusUpdateDto request)
