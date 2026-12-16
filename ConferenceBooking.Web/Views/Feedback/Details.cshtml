@@ -180,6 +180,7 @@
                                 <th>Previous Status</th>
                                 <th>New Status</th>
                                 <th>Remarks</th>
+                                <th>Action By</th>
                             </tr>
                         </thead>
 
@@ -202,6 +203,10 @@
 
                                     <td>
                                         @(item.ActionRemarks ?? "-")
+                                    </td>
+
+                                    <td>
+                                        @(item.ActionByName ?? item.ActionByUserId ?? "-")
                                     </td>
                                 </tr>
                             }
