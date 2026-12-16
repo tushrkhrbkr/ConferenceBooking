@@ -13,6 +13,29 @@
 
     var history =
         ViewBag.History as FeedbackSubmissionHistoryDto;
+
+    string FormatAuditJson(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return "-";
+
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(json);
+
+            return System.Text.Json.JsonSerializer.Serialize(
+                document.RootElement,
+                new System.Text.Json.JsonSerializerOptions
+                {
+                    WriteIndented = true
+                });
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Retain the original value if it is not valid JSON.
+            return json;
+        }
+    }
 }
 
 <div class="container-fluid">
@@ -238,6 +261,68 @@
     </div>
 
 
+    <!-- Audit History -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title mb-0">
+                <i class="ti ti-clipboard-list me-1"></i>
+                Audit History
+            </h5>
+        </div>
+
+        <div class="card-body">
+            @if (history?.AuditHistory == null ||
+                        !history.AuditHistory.Any())
+            {
+                <div class="text-muted text-center py-3">
+                    No audit history available.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Date & Time</th>
+                                <th>Action</th>
+                                <th>Action By</th>
+                                <th>Previous Data</th>
+                                <th>Updated Data</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var entry in history.AuditHistory.OrderBy(x => x.ActionAtUtc))
+                            {
+                                <tr>
+                                    <td class="text-nowrap">
+                                        @entry.ActionAtUtc.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")
+                                    </td>
+
+                                    <td>
+                                        <span class="badge bg-info">
+                                            @entry.ActionType
+                                        </span>
+                                    </td>
+
+                                    <td>@(entry.ActionByName?? entry.ActionByUserId ?? "-")</td>
+
+                                    <td>
+                                        <pre class="mb-0 small audit-json">@FormatAuditJson(entry.OldValuesJson)</pre>
+                                    </td>
+
+                                    <td>
+                                        <pre class="mb-0 small audit-json">@FormatAuditJson(entry.NewValuesJson)</pre>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
 
     <!-- Workflow management -->
     <div class="card">
@@ -344,3 +429,17 @@
     </div>
 
 </div>
+
+<style>
+    .audit-json {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-width: 420px;
+        max-height: 280px;
+        overflow: auto;
+        background-color: #f8f9fa;
+        padding: 10px;
+        border-radius: 5px;
+        font-size: 0.8rem;
+    }
+</style>
