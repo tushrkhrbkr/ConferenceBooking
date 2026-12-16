@@ -163,5 +163,28 @@ namespace ConferenceBooking.Web.Service
                 Data = request
             });
         }
+
+        public async Task<ResponseDto?> GetSubmissionDocumentsAsync(
+    long feedbackSubmissionId)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.GET,
+                Url = SD.FeedbackAPIBase +
+                      $"/api/feedback/submissions/{feedbackSubmissionId}/documents"
+            });
+        }
+
+        public async Task<ResponseDto?> DownloadSubmissionDocumentAsync(
+            long feedbackSubmissionId,
+            Guid documentId)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.GET,
+                Url = SD.FeedbackAPIBase +
+                      $"/api/feedback/submissions/{feedbackSubmissionId}/documents/{documentId}"
+            });
+        }
     }
 }

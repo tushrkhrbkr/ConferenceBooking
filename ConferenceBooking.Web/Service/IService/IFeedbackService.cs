@@ -42,5 +42,12 @@ namespace ConferenceBooking.Web.Service.IService
         Task<ResponseDto?> UpdateSubmissionWorkflowAsync(
             long id,
             FeedbackSubmissionWorkflowUpdateDto request);
+
+        Task<ResponseDto?> GetSubmissionDocumentsAsync(
+    long feedbackSubmissionId);
+
+        Task<ResponseDto?> DownloadSubmissionDocumentAsync(
+            long feedbackSubmissionId,
+            Guid documentId);
     }
 }

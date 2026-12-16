@@ -25,6 +25,7 @@ namespace ConferenceBooking.Web.Models.Feedback
         public string? ActionRemarks { get; set; }
 
         public string ActionByUserId { get; set; } = string.Empty;
+        public string? ActionByName { get; set; }
 
         public DateTime ActionAtUtc { get; set; }
     }
@@ -40,6 +41,8 @@ namespace ConferenceBooking.Web.Models.Feedback
         public string? NewValuesJson { get; set; }
 
         public string? ActionByUserId { get; set; }
+
+        public string? ActionByName { get; set; }
 
         public DateTime ActionAtUtc { get; set; }
     }

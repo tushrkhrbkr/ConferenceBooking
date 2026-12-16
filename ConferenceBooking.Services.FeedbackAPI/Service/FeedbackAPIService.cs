@@ -1244,52 +1244,65 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     }
                 }
 
-                var statusHistory = await _db.FeedbackStatusHistories
-                    .AsNoTracking()
-                    .Where(x =>
-                        x.FeedbackSubmissionId == feedbackSubmissionId)
-                    .OrderByDescending(x => x.ActionAtUtc)
-                    .ThenByDescending(x => x.FeedbackStatusHistoryId)
-                    .Select(x => new FeedbackStatusHistoryItemDto
-                    {
-                        FeedbackStatusHistoryId =
-                            x.FeedbackStatusHistoryId,
+                var statusHistory = await
+    (from history in _db.FeedbackStatusHistories.AsNoTracking()
+     join user in _db.UserProfiles.AsNoTracking()
+         on history.ActionByUserId equals user.UserId
+         into userGroup
+     from user in userGroup.DefaultIfEmpty()
+     where history.FeedbackSubmissionId == feedbackSubmissionId
+     orderby history.ActionAtUtc descending,
+             history.FeedbackStatusHistoryId descending
+     select new FeedbackStatusHistoryItemDto
+     {
+         FeedbackStatusHistoryId =
+             history.FeedbackStatusHistoryId,
 
-                        PreviousStatus = x.PreviousStatus,
+         PreviousStatus = history.PreviousStatus,
 
-                        NewStatus = x.NewStatus,
+         NewStatus = history.NewStatus,
 
-                        ActionRemarks = x.ActionRemarks,
+         ActionRemarks = history.ActionRemarks,
 
-                        ActionByUserId = x.ActionByUserId,
+         ActionByUserId = history.ActionByUserId,
 
-                        ActionAtUtc = x.ActionAtUtc
-                    })
-                    .ToListAsync();
+         ActionByName = user != null
+             ? user.DisplayName
+             : history.ActionByUserId,
 
-                var auditHistory = await _db.FeedbackAuditLogs
-                    .AsNoTracking()
-                    .Where(x =>
-                        x.EntityName == "FeedbackSubmission" &&
-                        x.EntityId == feedbackSubmissionId.ToString())
-                    .OrderByDescending(x => x.ActionAtUtc)
-                    .ThenByDescending(x => x.FeedbackAuditLogId)
-                    .Select(x => new FeedbackAuditHistoryItemDto
-                    {
-                        FeedbackAuditLogId =
-                            x.FeedbackAuditLogId,
+         ActionAtUtc = history.ActionAtUtc
+     })
+    .ToListAsync();
 
-                        ActionType = x.ActionType,
+                var auditHistory = await
+    (from audit in _db.FeedbackAuditLogs.AsNoTracking()
+     join user in _db.UserProfiles.AsNoTracking()
+         on audit.ActionByUserId equals user.UserId
+         into userGroup
+     from user in userGroup.DefaultIfEmpty()
+     where audit.EntityName == "FeedbackSubmission" &&
+           audit.EntityId == feedbackSubmissionId.ToString()
+     orderby audit.ActionAtUtc descending,
+             audit.FeedbackAuditLogId descending
+     select new FeedbackAuditHistoryItemDto
+     {
+         FeedbackAuditLogId = audit.FeedbackAuditLogId,
 
-                        OldValuesJson = x.OldValuesJson,
+         ActionType = audit.ActionType,
 
-                        NewValuesJson = x.NewValuesJson,
+         OldValuesJson = audit.OldValuesJson,
 
-                        ActionByUserId = x.ActionByUserId,
+         NewValuesJson = audit.NewValuesJson,
 
-                        ActionAtUtc = x.ActionAtUtc
-                    })
-                    .ToListAsync();
+         ActionByUserId = audit.ActionByUserId,
+
+         ActionByName = user != null
+             ? user.DisplayName
+             : audit.ActionByUserId,
+
+         ActionAtUtc = audit.ActionAtUtc
+     })
+    .ToListAsync();
 
                 response.Result = new FeedbackSubmissionHistoryDto
                 {

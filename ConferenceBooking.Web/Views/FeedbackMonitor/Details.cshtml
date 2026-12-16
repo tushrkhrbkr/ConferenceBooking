@@ -1,0 +1,346 @@
+﻿@model ConferenceBooking.Web.Models.Feedback.FeedbackMonitorDetailsVm
+
+@{
+    ViewData["Title"] = "Feedback Details";
+    var item = Model.Submission;
+}
+@using ConferenceBooking.Web.Models.Feedback
+
+@{
+    var attachments =
+        ViewBag.Attachments as List<FeedbackDocumentMetadataDto>
+        ?? new List<FeedbackDocumentMetadataDto>();
+
+    var history =
+        ViewBag.History as FeedbackSubmissionHistoryDto;
+}
+
+<div class="container-fluid">
+
+    <div class="row">
+        <div class="col-12">
+            <div class="page-title-box d-flex justify-content-between align-items-center">
+                <div>
+                    <h4 class="page-title">Feedback Details</h4>
+                    <p class="text-muted mb-0">
+                        Review and manage the submitted Feedback.
+                    </p>
+                </div>
+
+                <a asp-action="Index" class="btn btn-light">
+                    <i class="ti ti-arrow-left me-1"></i> Back to Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Submission information -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title mb-0">
+                Submission Information
+            </h5>
+        </div>
+
+        <div class="card-body">
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <label class="text-muted">Feedback Number</label>
+                    <div class="fw-semibold">@item.FeedbackNumber</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="text-muted">Application</label>
+                    <div class="fw-semibold">@item.ApplicationName</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="text-muted">Module</label>
+                    <div class="fw-semibold">@(item.ModuleName ?? "-")</div>
+                </div>
+
+                <div class="col-md-8">
+                    <label class="text-muted">Subject</label>
+                    <div class="fw-semibold">@item.Subject</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="text-muted">Submitted On</label>
+                    <div>
+                        @item.SubmittedAtUtc.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <label class="text-muted">Description</label>
+                    <div class="border rounded p-3"
+                         style="white-space: pre-wrap;">
+                        @item.Description
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Submitter information -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title mb-0">Submitted By</h5>
+        </div>
+
+        <div class="card-body">
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <label class="text-muted">Name</label>
+                    <div class="fw-semibold">@item.SubmittedByName</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="text-muted">Designation</label>
+                    <div>@item.Designation</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="text-muted">Mobile Number</label>
+                    <div>@item.MobileNumber</div>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="text-muted">Email Address</label>
+                    <div>@item.EmailAddress</div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title mb-0">
+                <i class="ti ti-paperclip me-1"></i>
+                Attachments
+            </h5>
+        </div>
+
+        <div class="card-body">
+
+            @if (!attachments.Any())
+            {
+                <div class="text-muted text-center py-3">
+                    No attachments available.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Document Name</th>
+                                <th>File Type</th>
+                                <th>Uploaded On</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var file in attachments)
+                            {
+                                <tr>
+                                    <td>
+                                        <i class="ti ti-file me-1"></i>
+                                        @file.DocumentName
+                                    </td>
+
+                                    <td>@file.DocumentType</td>
+
+                                    <td>
+                                        @(file.UploadedOn?.ToLocalTime().ToString("dd-MMM-yyyy HH:mm") ?? "-")
+                            </td>
+
+                                    <td class="text-end">
+                                        <a asp-action="DownloadAttachment"
+                                           asp-route-id="@item.FeedbackSubmissionId"
+                                           asp-route-documentId="@file.DocumentID"
+                                           class="btn btn-sm btn-outline-primary">
+                                            <i class="ti ti-download me-1"></i>
+                                            Download
+                                        </a>
+                                    </td>
+                                </tr>
+                                                }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title mb-0">
+                <i class="ti ti-history me-1"></i>
+                Status History
+            </h5>
+        </div>
+
+        <div class="card-body">
+
+            @if (history?.StatusHistory == null ||
+                        !history.StatusHistory.Any())
+            {
+                <div class="text-muted text-center py-3">
+                    No status history available.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Date & Time</th>
+                                <th>Previous Status</th>
+                                <th>New Status</th>
+                                <th>Remarks</th>
+                                <th>Action By</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var entry in history.StatusHistory
+                                                    .OrderBy(x => x.ActionAtUtc))
+                            {
+                                <tr>
+                                    <td>
+                                        @entry.ActionAtUtc.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")
+                                    </td>
+
+                                    <td>@(entry.PreviousStatus ?? "-")</td>
+
+                                    <td>
+                                        <strong>@entry.NewStatus</strong>
+                                    </td>
+
+                                    <td>@(entry.ActionRemarks ?? "-")</td>
+
+                                    <td>@(entry.ActionByName ?? entry.ActionByUserId)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+
+
+    <!-- Workflow management -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title mb-0">Manage Feedback</h5>
+        </div>
+
+        <div class="card-body">
+
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <label class="text-muted">Current Status</label>
+                    <div class="fw-semibold">@item.CurrentStatus</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="text-muted">Current Classification</label>
+                    <div class="fw-semibold">
+                        @(item.FeedbackCategory == "FeatureUpgrade"
+                                                ? "Feature Upgrade"
+                                                : item.FeedbackCategory ?? "Not classified")
+                    </div>
+                </div>
+            </div>
+
+            <hr />
+
+            <form asp-action="UpdateWorkflow"
+                  asp-controller="FeedbackMonitor"
+                  method="post">
+
+                @Html.AntiForgeryToken()
+
+                <input type="hidden"
+                       asp-for="Submission.FeedbackSubmissionId" />
+
+                <div class="row g-3">
+
+                    <div class="col-md-4">
+                        <label asp-for="NewStatus" class="form-label">
+                            Update Status
+                        </label>
+
+                        <select asp-for="NewStatus" class="form-select">
+                            <option value="">No change</option>
+                            <option value="Open">Open</option>
+                            <option value="Stashed">Stashed</option>
+                            <option value="Resolved">Resolved</option>
+                            <option value="Trash">Trash</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="FeedbackCategory"
+                               class="form-label">
+                            Update Classification
+                        </label>
+
+                        <select asp-for="FeedbackCategory"
+                                class="form-select">
+                            <option value="">No change</option>
+                            <option value="Troubleshooting">
+                                Troubleshooting
+                            </option>
+                            <option value="FeatureUpgrade">
+                                Feature Upgrade
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-12">
+                        <label asp-for="ActionRemarks"
+                               class="form-label">
+                            Action Remarks
+                        </label>
+
+                        <textarea asp-for="ActionRemarks"
+                                  class="form-control"
+                                  rows="4"
+                                  maxlength="1000"
+                                  placeholder="Enter remarks regarding the action taken..."></textarea>
+
+                        <small class="text-muted">
+                            Maximum 1000 characters.
+                        </small>
+                    </div>
+
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="ti ti-device-floppy me-1"></i>
+                            Update Feedback
+                        </button>
+
+                        <a asp-action="Index"
+                           class="btn btn-light ms-2">
+                            Cancel
+                        </a>
+                    </div>
+
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+</div>
