@@ -521,6 +521,11 @@ namespace ConferenceBooking.Web.Controllers
                             pdfBytes, 0, pdfBytes.Length);
                     }
 
+                    // Avoid duplicate ZIP entry names.
+                    // ZipArchiveMode.Create does not support GetEntry().
+                    var addedEntryNames = new HashSet<string>(
+                        StringComparer.OrdinalIgnoreCase);
+
                     foreach (var attachment in attachments)
                     {
                         // Download document and resolve its actual owning submission.
@@ -564,20 +569,19 @@ namespace ConferenceBooking.Web.Controllers
                                 "Attachment does not belong to the current user.");
                         }
 
-                        var originalName = Path.GetFileName(
-                            document.DocumentName ?? "attachment");
+                        var originalName = Path.GetFileName(document.DocumentName ?? "attachment");
+
+                        var nameWithoutExtension =
+                            Path.GetFileNameWithoutExtension(originalName);
+
+                        var extension = Path.GetExtension(originalName);
 
                         var entryName = $"Attachments/{originalName}";
 
                         var duplicateCount = 1;
 
-                        while (archive.GetEntry(entryName) != null)
+                        while (!addedEntryNames.Add(entryName))
                         {
-                            var nameWithoutExtension =
-                                Path.GetFileNameWithoutExtension(originalName);
-
-                            var extension = Path.GetExtension(originalName);
-
                             entryName =
                                 $"Attachments/{nameWithoutExtension}_{duplicateCount++}{extension}";
                         }
@@ -615,13 +619,12 @@ namespace ConferenceBooking.Web.Controllers
             {
                 _logger.LogError(
                     ex,
-                    "Feedback report generation failed. SubmissionId: {Id}. Exception: {ExceptionDetails}",
-                    id,
-                    ex.ToString());
+                    "Unable to generate Feedback report for {Id}",
+                    id);
 
                 return StatusCode(
                     500,
-                    "Unable to generate the Feedback report. Please check the application logs.");
+                    "Unable to generate the Feedback report. Please try again.");
             }
         }
 

@@ -454,6 +454,9 @@ namespace ConferenceBooking.Web.Controllers
                         await entryStream.WriteAsync(
                             pdfBytes, 0, pdfBytes.Length);
                     }
+                    // Avoid duplicate ZIP entry names.
+                    var addedEntryNames = new HashSet<string>(
+                        StringComparer.OrdinalIgnoreCase);
 
                     foreach (var attachment in attachments)
                     {
@@ -481,20 +484,19 @@ namespace ConferenceBooking.Web.Controllers
                                 $"Attachment data is unavailable: {attachment.DocumentName}");
                         }
 
-                        var originalName = Path.GetFileName(
-                            document.DocumentName ?? "attachment");
+                        var originalName = Path.GetFileName(document.DocumentName ?? "attachment");
+
+                        var nameWithoutExtension =
+                            Path.GetFileNameWithoutExtension(originalName);
+
+                        var extension = Path.GetExtension(originalName);
 
                         var entryName = $"Attachments/{originalName}";
 
-                        // Avoid duplicate ZIP entry names.
                         var duplicateCount = 1;
-                        while (archive.GetEntry(entryName) != null)
+
+                        while (!addedEntryNames.Add(entryName))
                         {
-                            var nameWithoutExtension =
-                                Path.GetFileNameWithoutExtension(originalName);
-
-                            var extension = Path.GetExtension(originalName);
-
                             entryName =
                                 $"Attachments/{nameWithoutExtension}_{duplicateCount++}{extension}";
                         }
