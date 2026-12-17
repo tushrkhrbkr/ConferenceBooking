@@ -67,6 +67,7 @@
                                         <th>Module</th>
                                         <th>Subject</th>
                                         <th>Submitted On</th>
+                                        <th>Classification</th>
                                         <th>Status</th>
                                         <th>Action</th>
                                     </tr>
@@ -110,7 +111,13 @@
                                             <td>
                                                 @item.SubmittedAtUtc.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")
                                             </td>
-
+                                            <td>
+                                                @(item.FeedbackCategory == "FeatureUpgrade"
+                                                                                        ? "Feature Upgrade"
+                                                                                        : item.FeedbackCategory == "Troubleshooting"
+                                                                                        ? "Troubleshooting"
+                                                                                        : "-")
+                                    </td>
                                             <td>
                                                 <span class="badge @statusClass">
                                                     @item.CurrentStatus

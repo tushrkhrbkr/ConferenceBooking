@@ -122,11 +122,11 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                 var subject = request.Subject.Trim();
                 var description = request.Description.Trim();
 
-                if (subject.Length > 250)
+                if (subject.Length > 200)
                 {
                     response.IsSuccess = false;
                     response.Message =
-                        "Subject cannot exceed 250 characters.";
+                        "Subject cannot exceed 200 characters.";
                     response.StatusCode = 400;
                     return response;
                 }
@@ -136,6 +136,15 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     response.IsSuccess = false;
                     response.Message =
                         "Feedback description is required.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                if (description.Length > 5000)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Feedback description cannot exceed 5000 characters.";
                     response.StatusCode = 400;
                     return response;
                 }

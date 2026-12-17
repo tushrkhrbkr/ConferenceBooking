@@ -1,9 +1,11 @@
 ﻿using ConferenceBooking.Web.Models.Feedback;
+using ConferenceBooking.Web.Service;
 using ConferenceBooking.Web.Service.IService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Newtonsoft.Json;
+using System.IO.Compression;
 
 namespace ConferenceBooking.Web.Controllers
 {
@@ -12,12 +14,18 @@ namespace ConferenceBooking.Web.Controllers
     {
         private readonly IFeedbackService _feedbackService;
         private readonly ILogger<FeedbackMonitorController> _logger;
+        private readonly FeedbackReportGenerator _reportGenerator;
+        private readonly IWebHostEnvironment _environment;
 
         public FeedbackMonitorController(
             IFeedbackService feedbackService,
+            FeedbackReportGenerator reportGenerator,
+            IWebHostEnvironment environment,
             ILogger<FeedbackMonitorController> logger)
         {
             _feedbackService = feedbackService;
+            _reportGenerator = reportGenerator;
+            _environment = environment;
             _logger = logger;
         }
 
@@ -281,9 +289,7 @@ namespace ConferenceBooking.Web.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> DownloadAttachment(
-    long id,
-    Guid documentId)
+        public async Task<IActionResult> DownloadAttachment(long id, Guid documentId)
         {
             if (id <= 0 || documentId == Guid.Empty)
                 return BadRequest();
@@ -346,5 +352,187 @@ namespace ConferenceBooking.Web.Controllers
                 return RedirectToAction(nameof(Details), new { id });
             }
         }
+
+
+        [HttpGet]
+        public async Task<IActionResult> DownloadReport(long id)
+        {
+            if (id <= 0)
+                return BadRequest();
+
+            try
+            {
+                // Retrieve submission through the existing authorized endpoint.
+                var response =
+                    await _feedbackService.GetMonitorSubmissionByIdAsync(id);
+
+                if (response?.IsSuccess != true || response.Result == null)
+                    return NotFound("Feedback submission not found.");
+
+                var submission =
+                    JsonConvert.DeserializeObject<FeedbackMonitorSubmissionDto>(
+                        JsonConvert.SerializeObject(response.Result));
+
+                if (submission == null)
+                    return NotFound();
+
+                // Retrieve history through the existing Feedback API.
+                var historyResponse =
+                    await _feedbackService.GetSubmissionHistoryAsync(id);
+
+                if (historyResponse?.IsSuccess != true ||
+                    historyResponse.Result == null)
+                {
+                    return StatusCode(502, "Unable to retrieve submission history.");
+                }
+
+                var history =
+                    JsonConvert.DeserializeObject<FeedbackSubmissionHistoryDto>(
+                        JsonConvert.SerializeObject(historyResponse.Result))
+                    ?? new FeedbackSubmissionHistoryDto();
+
+                // Retrieve attachment metadata through the existing authorized API.
+                var documentResponse =
+                    await _feedbackService.GetSubmissionDocumentsAsync(id);
+
+                if (documentResponse?.IsSuccess != true)
+                    return StatusCode(502, "Unable to retrieve attachment metadata.");
+
+                var attachments =
+                    documentResponse.Result == null
+                        ? new List<FeedbackDocumentMetadataDto>()
+                        : JsonConvert.DeserializeObject<List<FeedbackDocumentMetadataDto>>(
+                            JsonConvert.SerializeObject(documentResponse.Result))
+                          ?? new List<FeedbackDocumentMetadataDto>();
+
+                var reportData = new FeedbackReportData
+                {
+                    MonitorSubmission = submission,
+                    History = history,
+                    Attachments = attachments
+                };
+
+                var templatePath = Path.Combine(
+                    _environment.ContentRootPath,
+                    "Reports",
+                    "Feedback",
+                    "FeedbackReport.frx");
+
+                var pdfBytes = _reportGenerator.GeneratePdf(
+                    reportData,
+                    templatePath);
+
+                var safeNumber = string.Concat(
+                    submission.FeedbackNumber.Select(c =>
+                        Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+
+                var pdfFileName = $"Feedback-{safeNumber}.pdf";
+
+                // No attachments: return PDF directly.
+                if (!attachments.Any())
+                {
+                    return File(
+                        pdfBytes,
+                        "application/pdf",
+                        pdfFileName);
+                }
+
+                // Attachments exist: create ZIP with PDF and original files.
+                using var zipStream = new MemoryStream();
+
+                using (var archive = new ZipArchive(
+                           zipStream,
+                           ZipArchiveMode.Create,
+                           leaveOpen: true))
+                {
+                    var pdfEntry = archive.CreateEntry(
+                        pdfFileName,
+                        CompressionLevel.Optimal);
+
+                    using (var entryStream = pdfEntry.Open())
+                    {
+                        await entryStream.WriteAsync(
+                            pdfBytes, 0, pdfBytes.Length);
+                    }
+
+                    foreach (var attachment in attachments)
+                    {
+                        // This API validates role, allocation and document ownership.
+                        var downloadResponse =
+                            await _feedbackService.DownloadSubmissionDocumentAsync(
+                                id,
+                                attachment.DocumentID);
+
+                        if (downloadResponse?.IsSuccess != true ||
+                            downloadResponse.Result == null)
+                        {
+                            throw new InvalidOperationException(
+                                $"Unable to retrieve attachment: {attachment.DocumentName}");
+                        }
+
+                        var document =
+                            JsonConvert.DeserializeObject<FeedbackDocumentDownloadDto>(
+                                JsonConvert.SerializeObject(downloadResponse.Result));
+
+                        if (document?.DocumentData == null ||
+                            document.DocumentData.Length == 0)
+                        {
+                            throw new InvalidOperationException(
+                                $"Attachment data is unavailable: {attachment.DocumentName}");
+                        }
+
+                        var originalName = Path.GetFileName(
+                            document.DocumentName ?? "attachment");
+
+                        var entryName = $"Attachments/{originalName}";
+
+                        // Avoid duplicate ZIP entry names.
+                        var duplicateCount = 1;
+                        while (archive.GetEntry(entryName) != null)
+                        {
+                            var nameWithoutExtension =
+                                Path.GetFileNameWithoutExtension(originalName);
+
+                            var extension = Path.GetExtension(originalName);
+
+                            entryName =
+                                $"Attachments/{nameWithoutExtension}_{duplicateCount++}{extension}";
+                        }
+
+                        var fileEntry = archive.CreateEntry(
+                            entryName,
+                            CompressionLevel.Optimal);
+
+                        using var fileStream = fileEntry.Open();
+
+                        await fileStream.WriteAsync(
+                            document.DocumentData,
+                            0,
+                            document.DocumentData.Length);
+                    }
+                }
+
+                zipStream.Position = 0;
+
+                return File(
+                    zipStream.ToArray(),
+                    "application/zip",
+                    $"Feedback-{safeNumber}.zip");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Feedback report generation failed. SubmissionId: {Id}. Exception: {ExceptionDetails}",
+                    id,
+                    ex.ToString());
+
+                return StatusCode(
+                    500,
+                    "Unable to generate the Feedback report. Please check the application logs.");
+            }
+        }
+
+
     }
 }

@@ -49,7 +49,14 @@
                         Review and manage the submitted Feedback.
                     </p>
                 </div>
-
+                <a asp-controller="FeedbackMonitor"
+                   asp-action="DownloadReport"
+                   asp-route-id="@Model.Submission.FeedbackSubmissionId"
+                   class="btn btn-primary"
+                   target="_blank">
+                    <i class="fas fa-file-pdf"></i>
+                    Download Feedback Report
+                </a>
                 <a asp-action="Index" class="btn btn-light">
                     <i class="ti ti-arrow-left me-1"></i> Back to Dashboard
                 </a>

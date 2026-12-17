@@ -62,8 +62,10 @@ namespace ConferenceBooking.Services.UpDownload.Controllers
                     return Unauthorized(response);
                 }
 
-                foreach (var doc in docList)
+                for (int i = 0; i < docList.Count; i++)
                 {
+                    var doc = docList[i];
+
                     var validation = _validator.Validate(
                         doc.DocumentName,
                         doc.DocumentData,
@@ -72,7 +74,10 @@ namespace ConferenceBooking.Services.UpDownload.Controllers
                     if (!validation.IsValid)
                     {
                         response.IsSuccess = false;
-                        response.Message = validation.Message;
+                        response.Message =
+                            $"Document {i + 1} ({doc.DocumentName ?? "Unnamed"}): " +
+                            validation.Message;
+
                         return BadRequest(response);
                     }
                 }
@@ -140,8 +145,11 @@ namespace ConferenceBooking.Services.UpDownload.Controllers
                     return Unauthorized(response);
                 }
 
-                foreach (var doc in docList)
+
+                for (int i = 0; i < docList.Count; i++)
                 {
+                    var doc = docList[i];
+
                     var validation = _validator.Validate(
                         doc.DocumentName,
                         doc.DocumentData,
@@ -150,10 +158,14 @@ namespace ConferenceBooking.Services.UpDownload.Controllers
                     if (!validation.IsValid)
                     {
                         response.IsSuccess = false;
-                        response.Message = validation.Message;
+                        response.Message =
+                            $"Document {i + 1} ({doc.DocumentName ?? "Unnamed"}): " +
+                            validation.Message;
+
                         return BadRequest(response);
                     }
                 }
+
 
                 var documents = docList.Select(doc =>
                     new ReportDocuments

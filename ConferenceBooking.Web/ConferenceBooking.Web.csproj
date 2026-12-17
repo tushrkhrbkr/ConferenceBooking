@@ -36,5 +36,12 @@
     <None Include="wwwroot\lib\select2-4.1.0-rc.0\.github\workflows\main.yml" />
     <None Include="wwwroot\lib\select2-4.1.0-rc.0\.github\workflows\package-deploy.yml" />
   </ItemGroup>
+	
 
+	<ItemGroup>
+		<Content Update="Reports\Feedback\FeedbackReport.frx">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+		</Content>
+	</ItemGroup>
 </Project>

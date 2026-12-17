@@ -26,6 +26,7 @@ builder.Services.AddScoped<ICaptchaService, CaptchaService>();
 builder.Services.AddScoped<IEmailOperationsService, EmailOperationsService>();
 builder.Services.AddScoped<IUpDownloadService, UpDownloadService>();
 builder.Services.AddScoped<IFeedbackService, FeedbackService>();
+builder.Services.AddScoped<FeedbackReportGenerator>();
 
 builder.Services.AddAuthentication(options =>
 {
