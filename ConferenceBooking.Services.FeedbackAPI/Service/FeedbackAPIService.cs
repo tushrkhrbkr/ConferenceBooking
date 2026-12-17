@@ -338,6 +338,8 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                          on submission.FeedbackModuleId
                          equals (int?)module.FeedbackModuleId into moduleGroup
                      from module in moduleGroup.DefaultIfEmpty()
+                     join user in _db.UserProfiles.AsNoTracking()
+                        on submission.SubmittedByUserId equals user.UserId
                      where submission.SubmittedByUserId == userId
                            && submission.IsActive
                      orderby submission.SubmittedAtUtc descending
@@ -365,6 +367,11 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
                          SubmittedByUserId =
                              submission.SubmittedByUserId,
+
+                         SubmittedByName = user.DisplayName,
+                         Designation = user.Designation,
+                         EmailAddress = user.EmailAddress,
+                         MobileNumber = user.MobileNumber,
 
                          SubmittedAtUtc = submission.SubmittedAtUtc,
 
@@ -429,6 +436,8 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                          on item.FeedbackModuleId
                          equals (int?)module.FeedbackModuleId into moduleGroup
                      from module in moduleGroup.DefaultIfEmpty()
+                     join user in _db.UserProfiles.AsNoTracking()
+                           on item.SubmittedByUserId equals user.UserId
                      where item.FeedbackSubmissionId == feedbackSubmissionId
                            && item.SubmittedByUserId == userId
                            && item.IsActive

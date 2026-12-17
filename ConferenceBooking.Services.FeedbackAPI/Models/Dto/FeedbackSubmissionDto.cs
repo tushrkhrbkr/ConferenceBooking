@@ -19,6 +19,13 @@
         public string Description { get; set; } = string.Empty;
 
         public string SubmittedByUserId { get; set; } = string.Empty;
+        public string SubmittedByName { get; set; } = string.Empty;
+
+        public string Designation { get; set; } = string.Empty;
+
+        public string EmailAddress { get; set; } = string.Empty;
+
+        public string MobileNumber { get; set; } = string.Empty;
 
         public DateTime SubmittedAtUtc { get; set; }
 
