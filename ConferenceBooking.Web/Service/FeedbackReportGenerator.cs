@@ -76,10 +76,6 @@ namespace ConferenceBooking.Web.Service
                 submission?.MobileNumber ?? model.MobileNumber,
                 (submission?.SubmittedAtUtc ?? model.Submission.SubmittedAtUtc)
                     .ToLocalTime().ToString("dd-MMM-yyyy HH:mm"),
-                submission?.SubmittedByName ?? model.SubmittedByName,
-                submission?.Designation ?? model.Designation,
-                submission?.EmailAddress ?? model.EmailAddress,
-                submission?.MobileNumber ?? model.MobileNumber,
                 submission?.CurrentStatus ?? model.Submission.CurrentStatus,
                 submission?.FeedbackCategory ?? model.Submission.FeedbackCategory ?? "-"
             );
