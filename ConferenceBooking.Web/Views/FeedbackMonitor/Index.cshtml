@@ -35,8 +35,18 @@
         <div class="col-xl col-md-4">
             <div class="card">
                 <div class="card-body">
-                    <h5 class="text-muted">Total Feedback</h5>
-                    <h3>@Model.Summary.TotalCount</h3>
+                    <a asp-action="Index"
+                       asp-route-feedbackApplicationId="@Model.FeedbackApplicationId"
+                       asp-route-pageNumber="1"
+                       asp-route-pageSize="@Model.PageSize"
+                       class="text-reset text-decoration-none d-block">
+                        <h5 class="text-muted">Total Feedback</h5>
+                        <h3>@Model.Summary.TotalCount</h3>
+                        <small class="text-primary">
+                            View all submissions
+                            <i class="ti ti-arrow-right"></i>
+                        </small>
+                    </a>
                 </div>
             </div>
         </div>
@@ -44,8 +54,19 @@
         <div class="col-xl col-md-4">
             <div class="card">
                 <div class="card-body">
-                    <h5 class="text-muted">Open</h5>
-                    <h3 class="text-warning">@Model.Summary.OpenCount</h3>
+                    <a asp-action="Index"
+                       asp-route-feedbackApplicationId="@Model.FeedbackApplicationId"
+                       asp-route-status="Open"
+                       asp-route-pageNumber="1"
+                       asp-route-pageSize="@Model.PageSize"
+                       class="text-reset text-decoration-none d-block">
+                        <h5 class="text-muted">Open</h5>
+                        <h3 class="text-warning">@Model.Summary.OpenCount</h3>
+                        <small class="text-primary">
+                            View open submissions
+                            <i class="ti ti-arrow-right"></i>
+                        </small>
+                    </a>
                 </div>
             </div>
         </div>
@@ -53,8 +74,19 @@
         <div class="col-xl col-md-4">
             <div class="card">
                 <div class="card-body">
-                    <h5 class="text-muted">Stashed</h5>
-                    <h3 class="text-info">@Model.Summary.StashedCount</h3>
+                    <a asp-action="Index"
+                       asp-route-feedbackApplicationId="@Model.FeedbackApplicationId"
+                       asp-route-status="Stashed"
+                       asp-route-pageNumber="1"
+                       asp-route-pageSize="@Model.PageSize"
+                       class="text-reset text-decoration-none d-block">
+                        <h5 class="text-muted">Stashed</h5>
+                        <h3 class="text-info">@Model.Summary.StashedCount</h3>
+                        <small class="text-primary">
+                            View stashed submissions
+                            <i class="ti ti-arrow-right"></i>
+                        </small>
+                    </a>
                 </div>
             </div>
         </div>
@@ -62,8 +94,19 @@
         <div class="col-xl col-md-4">
             <div class="card">
                 <div class="card-body">
-                    <h5 class="text-muted">Resolved</h5>
-                    <h3 class="text-success">@Model.Summary.ResolvedCount</h3>
+                    <a asp-action="Index"
+                       asp-route-feedbackApplicationId="@Model.FeedbackApplicationId"
+                       asp-route-status="Resolved"
+                       asp-route-pageNumber="1"
+                       asp-route-pageSize="@Model.PageSize"
+                       class="text-reset text-decoration-none d-block">
+                        <h5 class="text-muted">Resolved</h5>
+                        <h3 class="text-success">@Model.Summary.ResolvedCount</h3>
+                        <small class="text-primary">
+                            View resolved submissions
+                            <i class="ti ti-arrow-right"></i>
+                        </small>
+                    </a>
                 </div>
             </div>
         </div>
@@ -71,8 +114,19 @@
         <div class="col-xl col-md-4">
             <div class="card">
                 <div class="card-body">
-                    <h5 class="text-muted">Trash</h5>
-                    <h3 class="text-danger">@Model.Summary.TrashCount</h3>
+                    <a asp-action="Index"
+                       asp-route-feedbackApplicationId="@Model.FeedbackApplicationId"
+                       asp-route-status="Trash"
+                       asp-route-pageNumber="1"
+                       asp-route-pageSize="@Model.PageSize"
+                       class="text-reset text-decoration-none d-block">
+                        <h5 class="text-muted">Trash</h5>
+                        <h3 class="text-danger">@Model.Summary.TrashCount</h3>
+                        <small class="text-primary">
+                            View trashed submissions
+                            <i class="ti ti-arrow-right"></i>
+                        </small>
+                    </a>
                 </div>
             </div>
         </div>
