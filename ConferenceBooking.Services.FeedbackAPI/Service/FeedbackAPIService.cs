@@ -465,6 +465,11 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
                          SubmittedByUserId = item.SubmittedByUserId,
 
+                         SubmittedByName = user.DisplayName,
+                         Designation = user.Designation,
+                         EmailAddress = user.EmailAddress,
+                         MobileNumber = user.MobileNumber,
+
                          SubmittedAtUtc = item.SubmittedAtUtc,
 
                          CurrentStatus = item.CurrentStatus,

@@ -40,7 +40,6 @@
                      DataType="System.Int32" Enabled="true">
       <Column Name="DocumentName" DataType="System.String"/>
       <Column Name="DocumentType" DataType="System.String"/>
-      <Column Name="UploadedBy" DataType="System.String"/>
       <Column Name="UploadedOn" DataType="System.String"/>
     </TableDataSource>
   </Dictionary>
@@ -62,8 +61,10 @@
                   Font="Arial, 9pt"/>
     </ReportTitleBand>
 
-    <DataBand Name="FeedbackBand" Top="70" Width="718.2"
-              Height="330" DataSource="Feedback">
+	  <DataBand Name="FeedbackBand"
+				Width="718.2"
+				Height="350"
+				DataSource="Feedback">
 
       <TextObject Name="SectionSubmission" Left="0" Top="0"
                   Width="718.2" Height="24"
@@ -171,59 +172,184 @@
                   Font="Arial, 9pt"/>
     </DataBand>
 
-    <DataBand Name="StatusHistoryBand" Top="405" Width="718.2"
-              Height="24" DataSource="StatusHistory">
-      <TextObject Name="StatusHeading" Left="0" Top="0"
-                  Width="718.2" Height="24"
-                  Text="4. STATUS HISTORY"
-                  Fill.Color="Gainsboro"
-                  Font="Arial, 10pt, style=Bold"
-                  VertAlign="Center"/>
-      <TextObject Name="StatusRow" Left="0" Top="25"
-                  Width="718.2" Height="20"
-                  Text="[StatusHistory.ActionAt]    [StatusHistory.PreviousStatus]    [StatusHistory.NewStatus]    [StatusHistory.ActionBy]    [StatusHistory.Remarks]"
-                  Font="Arial, 8pt" CanGrow="true"/>
-    </DataBand>
 
-    <DataBand Name="AuditHistoryBand" Top="455" Width="718.2"
-              Height="24" DataSource="AuditHistory">
-      <TextObject Name="AuditHeading" Left="0" Top="0"
-                  Width="718.2" Height="24"
-                  Text="5. AUDIT HISTORY"
-                  Fill.Color="Gainsboro"
-                  Font="Arial, 10pt, style=Bold"
-                  VertAlign="Center"/>
-      <TextObject Name="AuditRow" Left="0" Top="25"
-                  Width="718.2" Height="35"
-                  Text="[AuditHistory.ActionAt]    [AuditHistory.ActionType]    [AuditHistory.ActionBy]&#13;Previous: [AuditHistory.OldValues]&#13;Updated: [AuditHistory.NewValues]"
-                  Font="Arial, 8pt" CanGrow="true"/>
-    </DataBand>
+	  <DataBand Name="StatusHistoryBand"
+				Width="718.2" Height="48"
+				DataSource="StatusHistory">
 
-    <DataBand Name="AttachmentsBand" Top="510" Width="718.2"
-              Height="24" DataSource="Attachments">
-      <TextObject Name="AttachmentsHeading" Left="0" Top="0"
-                  Width="718.2" Height="24"
-                  Text="6. ATTACHMENTS"
-                  Fill.Color="Gainsboro"
-                  Font="Arial, 10pt, style=Bold"
-                  VertAlign="Center"/>
-      <TextObject Name="AttachmentRow" Left="0" Top="25"
-                  Width="718.2" Height="20"
-                  Text="[Attachments.DocumentName]    [Attachments.DocumentType]    [Attachments.UploadedBy]    [Attachments.UploadedOn]"
-                  Font="Arial, 8pt" CanGrow="true"/>
-    </DataBand>
+		  <DataHeaderBand Name="StatusHistoryHeader"
+						  Width="718.2" Height="30">
+			  <TextObject Name="StatusHeading"
+						  Left="0" Top="0"
+						  Width="718.2" Height="26"
+						  Text="4. STATUS HISTORY"
+						  Fill.Color="Gainsboro"
+						  Font="Arial, 10pt, style=Bold"
+						  VertAlign="Center"/>
+		  </DataHeaderBand>
 
-    <PageFooterBand Name="PageFooter1" Top="760" Width="718.2" Height="20">
+		  <TextObject Name="StatusDate"
+					  Left="0" Top="3"
+					  Width="115" Height="38"
+					  Text="[StatusHistory.ActionAt]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"/>
+
+		  <TextObject Name="StatusPrevious"
+					  Left="120" Top="3"
+					  Width="100" Height="38"
+					  Text="[StatusHistory.PreviousStatus]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"/>
+
+		  <TextObject Name="StatusNew"
+					  Left="225" Top="3"
+					  Width="100" Height="38"
+					  Text="[StatusHistory.NewStatus]"
+					  Font="Arial, 8pt, style=Bold"
+					  CanGrow="true"/>
+
+		  <TextObject Name="StatusBy"
+					  Left="330" Top="3"
+					  Width="145" Height="38"
+					  Text="[StatusHistory.ActionBy]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"/>
+
+		  <TextObject Name="StatusRemarks"
+					  Left="480" Top="3"
+					  Width="238" Height="38"
+					  Text="[StatusHistory.Remarks]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"/>
+	  </DataBand>
+
+
+	  <!-- AUDIT HISTORY DETAILS -->
+	  <DataBand Name="AuditHistoryBand"
+				Width="718.2" Height="110"
+				DataSource="AuditHistory"
+				KeepTogether="true">
+	  <!-- AUDIT HISTORY HEADER -->
+		  <DataHeaderBand Name="AuditHistoryHeader"
+					  Width="718.2" Height="30">
+		  <TextObject Name="AuditHeading"
+					  Left="0" Top="0"
+					  Width="718.2" Height="26"
+					  Text="5. AUDIT HISTORY"
+					  Fill.Color="Gainsboro"
+					  Font="Arial, 10pt, style=Bold"
+					  VertAlign="Center"/>
+	  </DataHeaderBand>
+
+		  <TextObject Name="AuditDate"
+					  Left="0" Top="3"
+					  Width="110" Height="24"
+					  Text="[AuditHistory.ActionAt]"
+					  Font="Arial, 8pt, style=Bold"
+					  CanGrow="true"/>
+
+		  <TextObject Name="AuditType"
+					  Left="115" Top="3"
+					  Width="150" Height="24"
+					  Text="[AuditHistory.ActionType]"
+					  Font="Arial, 8pt, style=Bold"
+					  CanGrow="true"/>
+
+		  <TextObject Name="AuditBy"
+					  Left="270" Top="3"
+					  Width="448" Height="24"
+					  Text="[AuditHistory.ActionBy]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"/>
+
+		  <TextObject Name="AuditOldLabel"
+					  Left="0" Top="30"
+					  Width="110" Height="20"
+					  Text="Previous Data:"
+					  Font="Arial, 8pt, style=Bold"/>
+
+		  <TextObject Name="AuditOldValues"
+					  Left="115" Top="30"
+					  Width="603" Height="32"
+					  Text="[AuditHistory.OldValues]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"
+					  CanShrink="true"
+					  WordWrap="true"
+					  Padding="4,4,4,4"
+					  Fill.Color="WhiteSmoke"/>
+
+		  <TextObject Name="AuditNewLabel"
+					  Left="0" Top="66"
+					  Width="110" Height="20"
+					  Text="Updated Data:"
+					  Font="Arial, 8pt, style=Bold"/>
+
+		  <TextObject Name="AuditNewValues"
+					  Left="115" Top="66"
+					  Width="603" Height="38"
+					  Text="[AuditHistory.NewValues]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"
+					  CanShrink="true"
+					  WordWrap="true"
+					  Padding="4,4,4,4"
+					  Fill.Color="WhiteSmoke"/>
+	  </DataBand>
+	  
+	  <!-- ATTACHMENTS DETAILS -->
+	  <DataBand Name="AttachmentsBand"
+				Width="718.2" Height="32"
+				DataSource="Attachments">
+	  <!-- ATTACHMENTS HEADER -->
+		  <DataHeaderBand Name="AttachmentsHeader"
+						  Width="718.2" Height="30">
+			  <TextObject Name="AttachmentsHeading"
+						  Left="0" Top="0"
+						  Width="718.2" Height="26"
+						  Text="6. ATTACHMENTS"
+						  Fill.Color="Gainsboro"
+						  Font="Arial, 10pt, style=Bold"
+						  VertAlign="Center"/>
+		  </DataHeaderBand>
+
+
+		  <TextObject Name="AttachmentName"
+					  Left="0" Top="3"
+					  Width="270" Height="25"
+					  Text="[Attachments.DocumentName]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"/>
+
+		  <TextObject Name="AttachmentType"
+					  Left="280" Top="3"
+					  Width="190" Height="25"
+					  Text="[Attachments.DocumentType]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"/>
+
+		  <TextObject Name="AttachmentDate"
+					  Left="480" Top="3"
+					  Width="238" Height="25"
+					  Text="[Attachments.UploadedOn]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"/>
+	  </DataBand>
+
+
+	  <PageFooterBand Name="PageFooter1" Top="760" Width="718.2" Height="20">
       <TextObject Name="FooterText" Left="0" Top="0"
                   Width="718.2" Height="18"
                   Text="CONVENE - Confidential"
                   HorzAlign="Center"
                   Font="Arial, 8pt"/>
-      <TextObject Name="PageNumber" Left="600" Top="0"
-                  Width="118" Height="18"
-                  Text="[PageN] of [TotalPages]"
-                  HorzAlign="Right"
-                  Font="Arial, 8pt"/>
+		  <TextObject Name="PageNumber"
+					  Left="580" Top="0"
+					  Width="138" Height="18"
+					  Text="[PageNofM]"
+					  HorzAlign="Right"
+					  Font="Arial, 8pt"/>
     </PageFooterBand>
 
   </ReportPage>

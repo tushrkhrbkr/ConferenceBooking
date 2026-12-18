@@ -1,8 +1,11 @@
 ﻿
-using System.Data;
 using ConferenceBooking.Web.Models.Feedback;
 using FastReport;
 using FastReport.Export.Pdf;
+using Microsoft.VisualBasic.ApplicationServices;
+using System.Data;
+using System.Net.Mail;
+using System.Text.Json;
 
 namespace ConferenceBooking.Web.Service
 {
@@ -33,6 +36,7 @@ namespace ConferenceBooking.Web.Service
             report.GetDataSource("AuditHistory")!.Enabled = true;
             report.GetDataSource("Attachments")!.Enabled = true;
 
+            report.DoublePass = true;
             report.Prepare();
 
             using var stream = new MemoryStream();
@@ -49,6 +53,46 @@ namespace ConferenceBooking.Web.Service
 
             var submission = model.MonitorSubmission;
 
+            var feedbackNumber =
+                submission?.FeedbackNumber ?? model.Submission.FeedbackNumber;
+
+            var applicationName =
+                submission?.ApplicationName ?? model.Submission.ApplicationName;
+
+            var moduleName =
+                submission?.ModuleName ?? model.Submission.ModuleName ?? "-";
+
+            var subject =
+                submission?.Subject ?? model.Submission.Subject;
+
+            var description =
+                submission?.Description ?? model.Submission.Description;
+
+            var submittedByName =
+                submission?.SubmittedByName ?? model.Submission.SubmittedByName
+                ?? model.SubmittedByName;
+
+            var designation =
+                submission?.Designation ?? model.Submission.Designation
+                ?? model.Designation;
+
+            var emailAddress =
+                DisplayValue(submission?.EmailAddress ?? model.Submission.EmailAddress
+                    ?? model.EmailAddress);
+
+            var mobileNumber =
+                DisplayValue(submission?.MobileNumber ?? model.Submission.MobileNumber
+                    ?? model.MobileNumber);
+
+            var submittedAtUtc =
+                submission?.SubmittedAtUtc ?? model.Submission.SubmittedAtUtc;
+
+            var currentStatus =
+                submission?.CurrentStatus ?? model.Submission.CurrentStatus;
+
+            var feedbackCategory =
+                submission?.FeedbackCategory ?? model.Submission.FeedbackCategory ?? "-";
+
             var feedbackTable = new DataTable("Feedback");
 
             feedbackTable.Columns.Add("FeedbackNumber", typeof(string));
@@ -63,21 +107,20 @@ namespace ConferenceBooking.Web.Service
             feedbackTable.Columns.Add("SubmittedAt", typeof(string));
             feedbackTable.Columns.Add("CurrentStatus", typeof(string));
             feedbackTable.Columns.Add("FeedbackCategory", typeof(string));
-
+            
             feedbackTable.Rows.Add(
-                submission?.FeedbackNumber ?? model.Submission.FeedbackNumber,
-                submission?.ApplicationName ?? model.Submission.ApplicationName,
-                submission?.ModuleName ?? model.Submission.ModuleName ?? "-",
-                submission?.Subject ?? model.Submission.Subject,
-                submission?.Description ?? model.Submission.Description,
-                submission?.SubmittedByName ?? model.SubmittedByName,
-                submission?.Designation ?? model.Designation,
-                submission?.EmailAddress ?? model.EmailAddress,
-                submission?.MobileNumber ?? model.MobileNumber,
-                (submission?.SubmittedAtUtc ?? model.Submission.SubmittedAtUtc)
-                    .ToLocalTime().ToString("dd-MMM-yyyy HH:mm"),
-                submission?.CurrentStatus ?? model.Submission.CurrentStatus,
-                submission?.FeedbackCategory ?? model.Submission.FeedbackCategory ?? "-"
+                feedbackNumber,
+                applicationName,
+                moduleName,
+                subject,
+                description,
+                submittedByName,
+                designation,
+                emailAddress,
+                mobileNumber,
+                submittedAtUtc.ToLocalTime().ToString("dd-MMM-yyyy HH:mm"),
+                currentStatus,
+                feedbackCategory
             );
 
             dataSet.Tables.Add(feedbackTable);
@@ -102,6 +145,17 @@ namespace ConferenceBooking.Web.Service
                 );
             }
 
+            if (statusTable.Rows.Count == 0)
+            {
+                statusTable.Rows.Add(
+                    "No status history available.",
+                    "",
+                    "",
+                    "",
+                    ""
+                );
+            }
+
             dataSet.Tables.Add(statusTable);
 
             var auditTable = new DataTable("AuditHistory");
@@ -119,8 +173,19 @@ namespace ConferenceBooking.Web.Service
                     item.ActionAtUtc.ToLocalTime().ToString("dd-MMM-yyyy HH:mm"),
                     item.ActionType,
                     item.ActionByName ?? item.ActionByUserId ?? "-",
-                    item.OldValuesJson ?? "-",
-                    item.NewValuesJson ?? "-"
+                    FormatJson(item.OldValuesJson),
+                    FormatJson(item.NewValuesJson)
+                );
+            }
+
+            if (auditTable.Rows.Count == 0)
+            {
+                auditTable.Rows.Add(
+                    "No audit history available.",
+                    "",
+                    "",
+                    "",
+                    ""
                 );
             }
 
@@ -130,23 +195,60 @@ namespace ConferenceBooking.Web.Service
 
             attachmentTable.Columns.Add("DocumentName", typeof(string));
             attachmentTable.Columns.Add("DocumentType", typeof(string));
-            attachmentTable.Columns.Add("UploadedBy", typeof(string));
             attachmentTable.Columns.Add("UploadedOn", typeof(string));
 
             foreach (var item in model.Attachments)
             {
                 attachmentTable.Rows.Add(
-                    item.DocumentName ?? "-",
-                    item.DocumentType ?? "-",
-                    item.UploadedBy ?? "-",
+                    DisplayValue(item.DocumentName),
+                    DisplayValue(item.DocumentType),
                     item.UploadedOn?.ToLocalTime()
-                        .ToString("dd-MMM-yyyy HH:mm") ?? "-"
+                        .ToString("dd-MMM-yyyy HH:mm") ?? "Not available"
+                );
+            }
+
+            if (attachmentTable.Rows.Count == 0)
+            {
+                attachmentTable.Rows.Add(
+                    "No attachments available.",
+                    "",
+                    ""
                 );
             }
 
             dataSet.Tables.Add(attachmentTable);
 
             return dataSet;
+        }
+
+        private static string FormatJson(string? json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+                return "Not available";
+
+            try
+            {
+                using var document = JsonDocument.Parse(json);
+
+                return JsonSerializer.Serialize(
+                    document.RootElement,
+                    new JsonSerializerOptions
+                    {
+                        WriteIndented = true
+                    });
+            }
+            catch (JsonException)
+            {
+                // Preserve the original value if it is not valid JSON.
+                return json;
+            }
+        }
+
+        private static string DisplayValue(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value)
+                ? "Not provided"
+                : value.Trim();
         }
     }
 }
