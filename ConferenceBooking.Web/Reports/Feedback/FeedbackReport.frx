@@ -174,11 +174,12 @@
 
 
 	  <DataBand Name="StatusHistoryBand"
-				Width="718.2" Height="48"
+				Width="718.2"
+				Height="48"
+				CanGrow="true"
 				DataSource="StatusHistory">
-
 		  <DataHeaderBand Name="StatusHistoryHeader"
-						  Width="718.2" Height="30">
+						  Width="718.2" Height="52">
 			  <TextObject Name="StatusHeading"
 						  Left="0" Top="0"
 						  Width="718.2" Height="26"
@@ -186,6 +187,51 @@
 						  Fill.Color="Gainsboro"
 						  Font="Arial, 10pt, style=Bold"
 						  VertAlign="Center"/>
+
+			  <TextObject Name="StatusColDate"
+						  Left="0" Top="29"
+						  Width="115" Height="20"
+						  Text="Date &amp; Time"
+						  Font="Arial, 8pt, style=Bold"
+						  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
+
+			  <TextObject Name="StatusColPrevious"
+						  Left="120" Top="29"
+						  Width="100" Height="20"
+						  Text="Previous Status"
+						  Font="Arial, 8pt, style=Bold"
+						  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
+
+			  <TextObject Name="StatusColNew"
+						  Left="225" Top="29"
+						  Width="100" Height="20"
+						  Text="New Status"
+						  Font="Arial, 8pt, style=Bold"
+						  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
+
+			  <TextObject Name="StatusColBy"
+						  Left="330" Top="29"
+						  Width="145" Height="20"
+						  Text="Action By"
+						  Font="Arial, 8pt, style=Bold"
+						  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
+
+			  <TextObject Name="StatusColRemarks"
+						  Left="480" Top="29"
+						  Width="238" Height="20"
+						  Text="Remarks"
+						  Font="Arial, 8pt, style=Bold"
+						  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
 		  </DataHeaderBand>
 
 		  <TextObject Name="StatusDate"
@@ -227,21 +273,41 @@
 
 	  <!-- AUDIT HISTORY DETAILS -->
 	  <DataBand Name="AuditHistoryBand"
-				Width="718.2" Height="110"
+				Width="718.2"
+				Height="110"
+				CanGrow="true"
 				DataSource="AuditHistory"
 				KeepTogether="true">
 	  <!-- AUDIT HISTORY HEADER -->
 		  <DataHeaderBand Name="AuditHistoryHeader"
-					  Width="718.2" Height="30">
-		  <TextObject Name="AuditHeading"
-					  Left="0" Top="0"
-					  Width="718.2" Height="26"
-					  Text="5. AUDIT HISTORY"
-					  Fill.Color="Gainsboro"
-					  Font="Arial, 10pt, style=Bold"
-					  VertAlign="Center"/>
-	  </DataHeaderBand>
+				 Width="718.2" Height="52">
 
+			  <TextObject Name="AuditHeading"
+						  Left="0" Top="0"
+						  Width="718.2" Height="26"
+						  Text="5. AUDIT HISTORY"
+						  Fill.Color="Gainsboro"
+						  Font="Arial, 10pt, style=Bold"
+						  VertAlign="Center"/>
+
+			  <TextObject Name="AuditColDate"
+						  Left="0" Top="29"
+						  Width="110" Height="20"
+						  Text="Date &amp; Time"
+						  Font="Arial, 8pt, style=Bold"/>
+
+			  <TextObject Name="AuditColType"
+						  Left="115" Top="29"
+						  Width="150" Height="20"
+						  Text="Action"
+						  Font="Arial, 8pt, style=Bold"/>
+
+			  <TextObject Name="AuditColBy"
+						  Left="270" Top="29"
+						  Width="448" Height="20"
+						  Text="Action By"
+						  Font="Arial, 8pt, style=Bold"/>
+		  </DataHeaderBand>
 		  <TextObject Name="AuditDate"
 					  Left="0" Top="3"
 					  Width="110" Height="24"
@@ -278,7 +344,8 @@
 					  CanShrink="true"
 					  WordWrap="true"
 					  Padding="4,4,4,4"
-					  Fill.Color="WhiteSmoke"/>
+					  Fill.Color="WhiteSmoke"
+					  />
 
 		  <TextObject Name="AuditNewLabel"
 					  Left="0" Top="66"
@@ -300,11 +367,14 @@
 	  
 	  <!-- ATTACHMENTS DETAILS -->
 	  <DataBand Name="AttachmentsBand"
-				Width="718.2" Height="32"
+				Width="718.2"
+				Height="32"
+				CanGrow="true"
 				DataSource="Attachments">
 	  <!-- ATTACHMENTS HEADER -->
 		  <DataHeaderBand Name="AttachmentsHeader"
-						  Width="718.2" Height="30">
+				 Width="718.2" Height="52">
+
 			  <TextObject Name="AttachmentsHeading"
 						  Left="0" Top="0"
 						  Width="718.2" Height="26"
@@ -312,6 +382,24 @@
 						  Fill.Color="Gainsboro"
 						  Font="Arial, 10pt, style=Bold"
 						  VertAlign="Center"/>
+
+			  <TextObject Name="AttachmentColName"
+						  Left="0" Top="29"
+						  Width="270" Height="20"
+						  Text="File Name"
+						  Font="Arial, 8pt, style=Bold"/>
+
+			  <TextObject Name="AttachmentColType"
+						  Left="280" Top="29"
+						  Width="190" Height="20"
+						  Text="Content Type"
+						  Font="Arial, 8pt, style=Bold"/>
+
+			  <TextObject Name="AttachmentColDate"
+						  Left="480" Top="29"
+						  Width="238" Height="20"
+						  Text="Uploaded On"
+						  Font="Arial, 8pt, style=Bold"/>
 		  </DataHeaderBand>
 
 
@@ -320,21 +408,27 @@
 					  Width="270" Height="25"
 					  Text="[Attachments.DocumentName]"
 					  Font="Arial, 8pt"
-					  CanGrow="true"/>
+				  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
 
 		  <TextObject Name="AttachmentType"
 					  Left="280" Top="3"
 					  Width="190" Height="25"
 					  Text="[Attachments.DocumentType]"
 					  Font="Arial, 8pt"
-					  CanGrow="true"/>
+				  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
 
 		  <TextObject Name="AttachmentDate"
 					  Left="480" Top="3"
 					  Width="238" Height="25"
 					  Text="[Attachments.UploadedOn]"
 					  Font="Arial, 8pt"
-					  CanGrow="true"/>
+				 CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
 	  </DataBand>
 
 

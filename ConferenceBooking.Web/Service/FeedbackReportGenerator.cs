@@ -2,9 +2,7 @@
 using ConferenceBooking.Web.Models.Feedback;
 using FastReport;
 using FastReport.Export.Pdf;
-using Microsoft.VisualBasic.ApplicationServices;
 using System.Data;
-using System.Net.Mail;
 using System.Text.Json;
 
 namespace ConferenceBooking.Web.Service
