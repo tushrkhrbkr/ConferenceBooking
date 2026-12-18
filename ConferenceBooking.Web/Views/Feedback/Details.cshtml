@@ -155,6 +155,7 @@
                             </td>
                             <td class="text-end">
                                 <a asp-action="DownloadAttachment"
+                                   asp-route-id="@Model.FeedbackSubmissionId"
                                    asp-route-documentId="@file.DocumentID"
                                    class="btn btn-sm btn-outline-primary">
                                     <i class="ti ti-download me-1"></i>
