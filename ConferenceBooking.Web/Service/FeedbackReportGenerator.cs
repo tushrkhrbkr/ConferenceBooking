@@ -31,7 +31,12 @@ namespace ConferenceBooking.Web.Service
 
             report.GetDataSource("Feedback")!.Enabled = true;
             report.GetDataSource("StatusHistory")!.Enabled = true;
-            report.GetDataSource("AuditHistory")!.Enabled = true;
+            var auditHistorySource = report.GetDataSource("AuditHistory");
+
+            if (auditHistorySource != null)
+            {
+                auditHistorySource.Enabled = true;
+            }
             report.GetDataSource("Attachments")!.Enabled = true;
 
             report.DoublePass = true;

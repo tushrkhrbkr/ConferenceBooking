@@ -27,15 +27,6 @@
       <Column Name="ActionBy" DataType="System.String"/>
     </TableDataSource>
 
-    <TableDataSource Name="AuditHistory" ReferenceName="Data.AuditHistory"
-                     DataType="System.Int32" Enabled="true">
-      <Column Name="ActionAt" DataType="System.String"/>
-      <Column Name="ActionType" DataType="System.String"/>
-      <Column Name="ActionBy" DataType="System.String"/>
-      <Column Name="OldValues" DataType="System.String"/>
-      <Column Name="NewValues" DataType="System.String"/>
-    </TableDataSource>
-
     <TableDataSource Name="Attachments" ReferenceName="Data.Attachments"
                      DataType="System.Int32" Enabled="true">
       <Column Name="DocumentName" DataType="System.String"/>
