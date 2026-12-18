@@ -209,6 +209,14 @@
                                         <a asp-action="DownloadAttachment"
                                            asp-route-id="@item.FeedbackSubmissionId"
                                            asp-route-documentId="@file.DocumentID"
+                                           asp-route-feedbackApplicationId="@Model.ReturnFeedbackApplicationId"
+                                           asp-route-status="@Model.ReturnStatus"
+                                           asp-route-category="@Model.ReturnCategory"
+                                           asp-route-searchTerm="@Model.ReturnSearchTerm"
+                                           asp-route-fromDate="@Model.ReturnFromDate?.ToString("yyyy-MM-dd")"
+                                           asp-route-toDate="@Model.ReturnToDate?.ToString("yyyy-MM-dd")"
+                                           asp-route-pageNumber="@Model.ReturnPageNumber"
+                                           asp-route-pageSize="@Model.ReturnPageSize"
                                            class="btn btn-sm btn-outline-primary">
                                             <i class="ti ti-download me-1"></i>
                                             Download
@@ -445,6 +453,14 @@
                         </button>
 
                         <a asp-action="Index"
+                           asp-route-feedbackApplicationId="@Model.ReturnFeedbackApplicationId"
+                           asp-route-status="@Model.ReturnStatus"
+                           asp-route-category="@Model.ReturnCategory"
+                           asp-route-searchTerm="@Model.ReturnSearchTerm"
+                           asp-route-fromDate="@Model.ReturnFromDate?.ToString("yyyy-MM-dd")"
+                           asp-route-toDate="@Model.ReturnToDate?.ToString("yyyy-MM-dd")"
+                           asp-route-pageNumber="@Model.ReturnPageNumber"
+                           asp-route-pageSize="@Model.ReturnPageSize"
                            class="btn btn-light ms-2">
                             Cancel
                         </a>

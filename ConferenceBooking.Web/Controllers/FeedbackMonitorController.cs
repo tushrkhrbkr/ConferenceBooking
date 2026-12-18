@@ -324,10 +324,20 @@ namespace ConferenceBooking.Web.Controllers
             {
                 TempData["error"] =
                     "Please select a status or classification to update.";
-
                 return RedirectToAction(
                     nameof(Details),
-                    new { id = model.Submission.FeedbackSubmissionId });
+                    new
+                    {
+                        id = model.Submission.FeedbackSubmissionId,
+                        feedbackApplicationId = model.ReturnFeedbackApplicationId,
+                        status = model.ReturnStatus,
+                        category = model.ReturnCategory,
+                        searchTerm = model.ReturnSearchTerm,
+                        fromDate = model.ReturnFromDate,
+                        toDate = model.ReturnToDate,
+                        pageNumber = model.ReturnPageNumber,
+                        pageSize = model.ReturnPageSize
+                    });
             }
 
             if (model.ActionRemarks?.Length > 1000)
@@ -337,7 +347,18 @@ namespace ConferenceBooking.Web.Controllers
 
                 return RedirectToAction(
                     nameof(Details),
-                    new { id = model.Submission.FeedbackSubmissionId });
+                    new
+                    {
+                        id = model.Submission.FeedbackSubmissionId,
+                        feedbackApplicationId = model.ReturnFeedbackApplicationId,
+                        status = model.ReturnStatus,
+                        category = model.ReturnCategory,
+                        searchTerm = model.ReturnSearchTerm,
+                        fromDate = model.ReturnFromDate,
+                        toDate = model.ReturnToDate,
+                        pageNumber = model.ReturnPageNumber,
+                        pageSize = model.ReturnPageSize
+                    });
             }
 
             try
@@ -390,7 +411,17 @@ namespace ConferenceBooking.Web.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> DownloadAttachment(long id, Guid documentId)
+        public async Task<IActionResult> DownloadAttachment(
+                    long id,
+                    Guid documentId,
+                    int? feedbackApplicationId,
+                    string? status,
+                    string? category,
+                    string? searchTerm,
+                    DateTime? fromDate,
+                    DateTime? toDate,
+                    int pageNumber = 1,
+                    int pageSize = 20)
         {
             if (id <= 0 || documentId == Guid.Empty)
                 return BadRequest();
@@ -412,7 +443,20 @@ namespace ConferenceBooking.Web.Controllers
                     TempData["error"] =
                         response?.Message ?? "Unable to download attachment.";
 
-                    return RedirectToAction(nameof(Details), new { id });
+                    return RedirectToAction(
+                        nameof(Details),
+                        new
+                        {
+                            id,
+                            feedbackApplicationId,
+                            status,
+                            category,
+                            searchTerm,
+                            fromDate,
+                            toDate,
+                            pageNumber,
+                            pageSize
+                        });
                 }
 
                 var document =
@@ -424,7 +468,20 @@ namespace ConferenceBooking.Web.Controllers
                 {
                     TempData["error"] = "Attachment data is unavailable.";
 
-                    return RedirectToAction(nameof(Details), new { id });
+                    return RedirectToAction(
+                        nameof(Details),
+                        new
+                        {
+                            id,
+                            feedbackApplicationId,
+                            status,
+                            category,
+                            searchTerm,
+                            fromDate,
+                            toDate,
+                            pageNumber,
+                            pageSize
+                        });
                 }
 
                 var fileName = Path.GetFileName(
@@ -450,7 +507,20 @@ namespace ConferenceBooking.Web.Controllers
 
                 TempData["error"] = "Unable to download attachment.";
 
-                return RedirectToAction(nameof(Details), new { id });
+                return RedirectToAction(
+                    nameof(Details),
+                    new
+                    {
+                        id,
+                        feedbackApplicationId,
+                        status,
+                        category,
+                        searchTerm,
+                        fromDate,
+                        toDate,
+                        pageNumber,
+                        pageSize
+                    });
             }
         }
 
