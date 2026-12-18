@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Newtonsoft.Json;
 using System.IO.Compression;
+using System.Text;
 
 namespace ConferenceBooking.Web.Controllers
 {
@@ -145,6 +146,65 @@ namespace ConferenceBooking.Web.Controllers
             }
         }
 
+
+        [HttpGet]
+        public async Task<IActionResult> DownloadSummary(int? feedbackApplicationId)
+        {
+            try
+            {
+                var response =
+                    await _feedbackService.GetDashboardSummaryAsync(
+                        feedbackApplicationId);
+
+                if (response?.IsSuccess != true || response.Result == null)
+                {
+                    TempData["error"] =
+                        response?.Message ?? "Unable to generate statistical summary.";
+
+                    return RedirectToAction(nameof(Index));
+                }
+
+                var summary =
+                    JsonConvert.DeserializeObject<FeedbackDashboardSummaryDto>(
+                        JsonConvert.SerializeObject(response.Result));
+
+                if (summary == null)
+                    return StatusCode(500, "Unable to generate statistical summary.");
+
+                var csv = new StringBuilder();
+
+                csv.AppendLine("Feedback Statistical Summary");
+                csv.AppendLine($"Generated On,{DateTime.Now:dd-MMM-yyyy HH:mm}");
+                csv.AppendLine();
+
+                csv.AppendLine("Category,Count");
+                csv.AppendLine($"Total Feedback,{summary.TotalCount}");
+                csv.AppendLine($"Open,{summary.OpenCount}");
+                csv.AppendLine($"Stashed,{summary.StashedCount}");
+                csv.AppendLine($"Resolved,{summary.ResolvedCount}");
+                csv.AppendLine($"Trash,{summary.TrashCount}");
+
+                var bytes = Encoding.UTF8.GetPreamble()
+                    .Concat(Encoding.UTF8.GetBytes(csv.ToString()))
+                    .ToArray();
+
+                var fileName =
+                    $"Feedback-Statistical-Summary-{DateTime.Now:yyyyMMdd-HHmmss}.csv";
+
+                return File(bytes, "text/csv; charset=utf-8", fileName);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Unable to download Feedback statistical summary.");
+
+                TempData["error"] =
+                    "Unable to generate statistical summary.";
+
+                return RedirectToAction(nameof(Index));
+            }
+        }
 
         [HttpGet]
         public async Task<IActionResult> Details(long id)

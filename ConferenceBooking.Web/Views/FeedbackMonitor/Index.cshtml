@@ -20,12 +20,22 @@
 
     <div class="row">
         <div class="col-12">
-            <div class="page-title-box">
-                <h4 class="page-title">Feedback Monitoring</h4>
-                <p class="text-muted">
-                    Monitor and manage user feedback submissions.
-                </p>
-            </div>
+                <div class="page-title-box d-flex justify-content-between align-items-center">
+                    <div>
+                        <h4 class="page-title">Feedback Monitoring</h4>
+                        <p class="text-muted mb-0">
+                            Monitor and manage user feedback submissions.
+                        </p>
+                    </div>
+
+                    <a asp-controller="FeedbackMonitor"
+                       asp-action="DownloadSummary"
+                       asp-route-feedbackApplicationId="@Model.FeedbackApplicationId"
+                       class="btn btn-outline-primary">
+                        <i class="ti ti-download me-1"></i>
+                        Download Summary
+                    </a>
+                </div>
         </div>
     </div>
 
