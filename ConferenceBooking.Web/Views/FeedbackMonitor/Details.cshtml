@@ -59,7 +59,16 @@
                         Download Feedback Report
                     </a>
 
-                    <a asp-action="Index" class="btn btn-light">
+                    <a asp-action="Index"
+                       asp-route-feedbackApplicationId="@ViewBag.ReturnFilters.FeedbackApplicationId"
+                       asp-route-status="@ViewBag.ReturnFilters.Status"
+                       asp-route-category="@ViewBag.ReturnFilters.Category"
+                       asp-route-searchTerm="@ViewBag.ReturnFilters.SearchTerm"
+                       asp-route-fromDate="@ViewBag.ReturnFilters.FromDate"
+                       asp-route-toDate="@ViewBag.ReturnFilters.ToDate"
+                       asp-route-pageNumber="@ViewBag.ReturnFilters.PageNumber"
+                       asp-route-pageSize="@ViewBag.ReturnFilters.PageSize"
+                       class="btn btn-light">
                         <i class="ti ti-arrow-left me-1"></i> Back to Dashboard
                     </a>
                 </div>
@@ -367,7 +376,14 @@
                   method="post">
 
                 @Html.AntiForgeryToken()
-
+                <input type="hidden" asp-for="ReturnFeedbackApplicationId" />
+                <input type="hidden" asp-for="ReturnStatus" />
+                <input type="hidden" asp-for="ReturnCategory" />
+                <input type="hidden" asp-for="ReturnSearchTerm" />
+                <input type="hidden" asp-for="ReturnFromDate" />
+                <input type="hidden" asp-for="ReturnToDate" />
+                <input type="hidden" asp-for="ReturnPageNumber" />
+                <input type="hidden" asp-for="ReturnPageSize" />
                 <input type="hidden"
                        asp-for="Submission.FeedbackSubmissionId" />
 

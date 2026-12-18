@@ -207,10 +207,32 @@ namespace ConferenceBooking.Web.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Details(long id)
+        public async Task<IActionResult> Details(
+                long id,
+                int? feedbackApplicationId,
+                string? status,
+                string? category,
+                string? searchTerm,
+                DateTime? fromDate,
+                DateTime? toDate,
+                int pageNumber = 1,
+                int pageSize = 20)
+
         {
             if (id <= 0)
                 return BadRequest();
+
+            ViewBag.ReturnFilters = new
+            {
+                FeedbackApplicationId = feedbackApplicationId,
+                Status = status,
+                Category = category,
+                SearchTerm = searchTerm,
+                FromDate = fromDate?.ToString("yyyy-MM-dd"),
+                ToDate = toDate?.ToString("yyyy-MM-dd"),
+                PageNumber = pageNumber,
+                PageSize = pageSize
+            };
 
             try
             {
@@ -267,7 +289,16 @@ namespace ConferenceBooking.Web.Controllers
                 {
                     Submission = submission,
                     NewStatus = submission.CurrentStatus,
-                    FeedbackCategory = submission.FeedbackCategory
+                    FeedbackCategory = submission.FeedbackCategory,
+
+                    ReturnFeedbackApplicationId = feedbackApplicationId,
+                    ReturnStatus = status,
+                    ReturnCategory = category,
+                    ReturnSearchTerm = searchTerm,
+                    ReturnFromDate = fromDate,
+                    ReturnToDate = toDate,
+                    ReturnPageNumber = pageNumber,
+                    ReturnPageSize = pageSize
                 });
             }
             catch (Exception ex)
@@ -342,10 +373,20 @@ namespace ConferenceBooking.Web.Controllers
 
                 TempData["error"] = "An error occurred while updating Feedback.";
             }
-
             return RedirectToAction(
                 nameof(Details),
-                new { id = model.Submission.FeedbackSubmissionId });
+                new
+                {
+                    id = model.Submission.FeedbackSubmissionId,
+                    feedbackApplicationId = model.ReturnFeedbackApplicationId,
+                    status = model.ReturnStatus,
+                    category = model.ReturnCategory,
+                    searchTerm = model.ReturnSearchTerm,
+                    fromDate = model.ReturnFromDate,
+                    toDate = model.ReturnToDate,
+                    pageNumber = model.ReturnPageNumber,
+                    pageSize = model.ReturnPageSize
+                });
         }
 
         [HttpGet]

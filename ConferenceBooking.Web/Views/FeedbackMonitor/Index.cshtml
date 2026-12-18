@@ -324,8 +324,15 @@
                                     <td>
                                         <a asp-action="Details"
                                            asp-route-id="@item.FeedbackSubmissionId"
+                                           asp-route-feedbackApplicationId="@Model.FeedbackApplicationId"
+                                           asp-route-status="@Model.Status"
+                                           asp-route-category="@Model.Category"
+                                           asp-route-searchTerm="@Model.SearchTerm"
+                                           asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")"
+                                           asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")"
+                                           asp-route-pageNumber="@Model.PageNumber"
+                                           asp-route-pageSize="@Model.PageSize"
                                            class="btn btn-sm btn-soft-primary">
-                                            <i class="ti ti-eye me-1"></i>
                                             View
                                         </a>
                                     </td>
