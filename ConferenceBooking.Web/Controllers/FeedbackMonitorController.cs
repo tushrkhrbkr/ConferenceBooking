@@ -244,7 +244,19 @@ namespace ConferenceBooking.Web.Controllers
                     TempData["error"] =
                         response?.Message ?? "Feedback submission not found.";
 
-                    return RedirectToAction(nameof(Index));
+                        return RedirectToAction(
+                             nameof(Index),
+                             new
+                             {
+                                 feedbackApplicationId,
+                                 status,
+                                 category,
+                                 searchTerm,
+                                 fromDate,
+                                 toDate,
+                                 pageNumber,
+                                 pageSize
+                             });
                 }
 
                 var submission =
@@ -307,7 +319,20 @@ namespace ConferenceBooking.Web.Controllers
                     "Unable to retrieve monitored Feedback submission {Id}", id);
 
                 TempData["error"] = "Unable to retrieve Feedback details.";
-                return RedirectToAction(nameof(Index));
+
+                return RedirectToAction(
+                    nameof(Index),
+                    new
+                    {
+                        feedbackApplicationId,
+                        status,
+                        category,
+                        searchTerm,
+                        fromDate,
+                        toDate,
+                        pageNumber,
+                        pageSize
+                    });
             }
         }
 
