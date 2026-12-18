@@ -1,0 +1,356 @@
+
+<?xml version="1.0" encoding="utf-8"?>
+<Report ScriptLanguage="CSharp" ReportInfo.Created="12/16/2026 09:00:00">
+  <Dictionary>
+    <TableDataSource Name="Feedback" ReferenceName="Data.Feedback"
+                     DataType="System.Int32" Enabled="true">
+      <Column Name="FeedbackNumber" DataType="System.String"/>
+      <Column Name="ApplicationName" DataType="System.String"/>
+      <Column Name="ModuleName" DataType="System.String"/>
+      <Column Name="Subject" DataType="System.String"/>
+      <Column Name="Description" DataType="System.String"/>
+      <Column Name="SubmittedByName" DataType="System.String"/>
+      <Column Name="Designation" DataType="System.String"/>
+      <Column Name="EmailAddress" DataType="System.String"/>
+      <Column Name="MobileNumber" DataType="System.String"/>
+      <Column Name="SubmittedAt" DataType="System.String"/>
+      <Column Name="CurrentStatus" DataType="System.String"/>
+      <Column Name="FeedbackCategory" DataType="System.String"/>
+    </TableDataSource>
+
+    <TableDataSource Name="StatusHistory" ReferenceName="Data.StatusHistory"
+                     DataType="System.Int32" Enabled="true">
+      <Column Name="ActionAt" DataType="System.String"/>
+      <Column Name="PreviousStatus" DataType="System.String"/>
+      <Column Name="NewStatus" DataType="System.String"/>
+      <Column Name="Remarks" DataType="System.String"/>
+      <Column Name="ActionBy" DataType="System.String"/>
+    </TableDataSource>
+
+    <TableDataSource Name="AuditHistory" ReferenceName="Data.AuditHistory"
+                     DataType="System.Int32" Enabled="true">
+      <Column Name="ActionAt" DataType="System.String"/>
+      <Column Name="ActionType" DataType="System.String"/>
+      <Column Name="ActionBy" DataType="System.String"/>
+      <Column Name="OldValues" DataType="System.String"/>
+      <Column Name="NewValues" DataType="System.String"/>
+    </TableDataSource>
+
+    <TableDataSource Name="Attachments" ReferenceName="Data.Attachments"
+                     DataType="System.Int32" Enabled="true">
+      <Column Name="DocumentName" DataType="System.String"/>
+      <Column Name="DocumentType" DataType="System.String"/>
+      <Column Name="UploadedOn" DataType="System.String"/>
+    </TableDataSource>
+  </Dictionary>
+
+  <ReportPage Name="Page1" PaperWidth="210" PaperHeight="297"
+              LeftMargin="12" RightMargin="12"
+              TopMargin="12" BottomMargin="12">
+
+    <ReportTitleBand Name="ReportTitle1" Width="718.2" Height="65">
+      <TextObject Name="ReportHeading" Left="0" Top="5"
+                  Width="718.2" Height="30"
+                  Text="CONVENE - FEEDBACK SUBMISSION REPORT"
+                  HorzAlign="Center" VertAlign="Center"
+                  Font="Arial, 16pt, style=Bold"/>
+      <TextObject Name="ReportSubHeading" Left="0" Top="38"
+                  Width="718.2" Height="18"
+                  Text="Submission details, workflow history and attachments"
+                  HorzAlign="Center" VertAlign="Center"
+                  Font="Arial, 9pt"/>
+    </ReportTitleBand>
+
+	  <DataBand Name="FeedbackBand"
+				Width="718.2"
+				Height="350"
+				DataSource="Feedback">
+
+      <TextObject Name="SectionSubmission" Left="0" Top="0"
+                  Width="718.2" Height="24"
+                  Text="1. SUBMISSION INFORMATION"
+                  Fill.Color="Gainsboro"
+                  Font="Arial, 10pt, style=Bold"
+                  VertAlign="Center"/>
+
+      <TextObject Name="LabelNumber" Left="0" Top="32"
+                  Width="130" Height="20" Text="Feedback Number:"
+                  Font="Arial, 9pt, style=Bold"/>
+      <TextObject Name="ValueNumber" Left="135" Top="32"
+                  Width="220" Height="20" Text="[Feedback.FeedbackNumber]"
+                  Font="Arial, 9pt"/>
+
+      <TextObject Name="LabelApplication" Left="370" Top="32"
+                  Width="100" Height="20" Text="Application:"
+                  Font="Arial, 9pt, style=Bold"/>
+      <TextObject Name="ValueApplication" Left="470" Top="32"
+                  Width="248" Height="20" Text="[Feedback.ApplicationName]"
+                  Font="Arial, 9pt"/>
+
+      <TextObject Name="LabelModule" Left="0" Top="57"
+                  Width="130" Height="20" Text="Module:"
+                  Font="Arial, 9pt, style=Bold"/>
+      <TextObject Name="ValueModule" Left="135" Top="57"
+                  Width="220" Height="20" Text="[Feedback.ModuleName]"
+                  Font="Arial, 9pt"/>
+
+      <TextObject Name="LabelSubmitted" Left="370" Top="57"
+                  Width="100" Height="20" Text="Submitted On:"
+                  Font="Arial, 9pt, style=Bold"/>
+      <TextObject Name="ValueSubmitted" Left="470" Top="57"
+                  Width="248" Height="20" Text="[Feedback.SubmittedAt]"
+                  Font="Arial, 9pt"/>
+
+      <TextObject Name="LabelSubject" Left="0" Top="84"
+                  Width="130" Height="20" Text="Subject:"
+                  Font="Arial, 9pt, style=Bold"/>
+      <TextObject Name="ValueSubject" Left="135" Top="84"
+                  Width="583" Height="30" Text="[Feedback.Subject]"
+                  Font="Arial, 9pt"/>
+
+      <TextObject Name="LabelDescription" Left="0" Top="120"
+                  Width="130" Height="20" Text="Description:"
+                  Font="Arial, 9pt, style=Bold"/>
+      <TextObject Name="ValueDescription" Left="135" Top="120"
+                  Width="583" Height="75" Text="[Feedback.Description]"
+                  Font="Arial, 9pt" CanGrow="true" CanShrink="true"/>
+
+      <TextObject Name="SectionSubmitter" Left="0" Top="205"
+                  Width="718.2" Height="24"
+                  Text="2. SUBMITTED BY"
+                  Fill.Color="Gainsboro"
+                  Font="Arial, 10pt, style=Bold"
+                  VertAlign="Center"/>
+
+      <TextObject Name="LabelName" Left="0" Top="237"
+                  Width="130" Height="20" Text="Name:"
+                  Font="Arial, 9pt, style=Bold"/>
+      <TextObject Name="ValueName" Left="135" Top="237"
+                  Width="220" Height="20" Text="[Feedback.SubmittedByName]"
+                  Font="Arial, 9pt"/>
+
+      <TextObject Name="LabelDesignation" Left="370" Top="237"
+                  Width="100" Height="20" Text="Designation:"
+                  Font="Arial, 9pt, style=Bold"/>
+      <TextObject Name="ValueDesignation" Left="470" Top="237"
+                  Width="248" Height="20" Text="[Feedback.Designation]"
+                  Font="Arial, 9pt"/>
+
+      <TextObject Name="LabelEmail" Left="0" Top="263"
+                  Width="130" Height="20" Text="Email:"
+                  Font="Arial, 9pt, style=Bold"/>
+      <TextObject Name="ValueEmail" Left="135" Top="263"
+                  Width="220" Height="20" Text="[Feedback.EmailAddress]"
+                  Font="Arial, 9pt"/>
+
+      <TextObject Name="LabelMobile" Left="370" Top="263"
+                  Width="100" Height="20" Text="Mobile:"
+                  Font="Arial, 9pt, style=Bold"/>
+      <TextObject Name="ValueMobile" Left="470" Top="263"
+                  Width="248" Height="20" Text="[Feedback.MobileNumber]"
+                  Font="Arial, 9pt"/>
+
+      <TextObject Name="SectionStatus" Left="0" Top="292"
+                  Width="718.2" Height="24"
+                  Text="3. CURRENT WORKFLOW STATUS"
+                  Fill.Color="Gainsboro"
+                  Font="Arial, 10pt, style=Bold"
+                  VertAlign="Center"/>
+
+      <TextObject Name="LabelCurrentStatus" Left="0" Top="323"
+                  Width="130" Height="20" Text="Current Status:"
+                  Font="Arial, 9pt, style=Bold"/>
+      <TextObject Name="ValueCurrentStatus" Left="135" Top="323"
+                  Width="220" Height="20" Text="[Feedback.CurrentStatus]"
+                  Font="Arial, 9pt, style=Bold"/>
+
+      <TextObject Name="LabelCategory" Left="370" Top="323"
+                  Width="100" Height="20" Text="Classification:"
+                  Font="Arial, 9pt, style=Bold"/>
+      <TextObject Name="ValueCategory" Left="470" Top="323"
+                  Width="248" Height="20" Text="[Feedback.FeedbackCategory]"
+                  Font="Arial, 9pt"/>
+    </DataBand>
+
+
+	  <DataBand Name="StatusHistoryBand"
+				Width="718.2"
+				Height="48"
+				CanGrow="true"
+				DataSource="StatusHistory">
+		  <DataHeaderBand Name="StatusHistoryHeader"
+						  Width="718.2" Height="52">
+			  <TextObject Name="StatusHeading"
+						  Left="0" Top="0"
+						  Width="718.2" Height="26"
+						  Text="4. STATUS HISTORY"
+						  Fill.Color="Gainsboro"
+						  Font="Arial, 10pt, style=Bold"
+						  VertAlign="Center"/>
+
+			  <TextObject Name="StatusColDate"
+						  Left="0" Top="29"
+						  Width="115" Height="20"
+						  Text="Date &amp; Time"
+						  Font="Arial, 8pt, style=Bold"
+						  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
+
+			  <TextObject Name="StatusColPrevious"
+						  Left="120" Top="29"
+						  Width="100" Height="20"
+						  Text="Previous Status"
+						  Font="Arial, 8pt, style=Bold"
+						  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
+
+			  <TextObject Name="StatusColNew"
+						  Left="225" Top="29"
+						  Width="100" Height="20"
+						  Text="New Status"
+						  Font="Arial, 8pt, style=Bold"
+						  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
+
+			  <TextObject Name="StatusColBy"
+						  Left="330" Top="29"
+						  Width="145" Height="20"
+						  Text="Action By"
+						  Font="Arial, 8pt, style=Bold"
+						  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
+
+			  <TextObject Name="StatusColRemarks"
+						  Left="480" Top="29"
+						  Width="238" Height="20"
+						  Text="Remarks"
+						  Font="Arial, 8pt, style=Bold"
+						  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
+		  </DataHeaderBand>
+
+		  <TextObject Name="StatusDate"
+					  Left="0" Top="3"
+					  Width="115" Height="38"
+					  Text="[StatusHistory.ActionAt]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"/>
+
+		  <TextObject Name="StatusPrevious"
+					  Left="120" Top="3"
+					  Width="100" Height="38"
+					  Text="[StatusHistory.PreviousStatus]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"/>
+
+		  <TextObject Name="StatusNew"
+					  Left="225" Top="3"
+					  Width="100" Height="38"
+					  Text="[StatusHistory.NewStatus]"
+					  Font="Arial, 8pt, style=Bold"
+					  CanGrow="true"/>
+
+		  <TextObject Name="StatusBy"
+					  Left="330" Top="3"
+					  Width="145" Height="38"
+					  Text="[StatusHistory.ActionBy]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"/>
+
+		  <TextObject Name="StatusRemarks"
+					  Left="480" Top="3"
+					  Width="238" Height="38"
+					  Text="[StatusHistory.Remarks]"
+					  Font="Arial, 8pt"
+					  CanGrow="true"/>
+	  </DataBand>
+
+
+	  <!-- ATTACHMENTS DETAILS -->
+	  <DataBand Name="AttachmentsBand"
+				Width="718.2"
+				Height="32"
+				CanGrow="true"
+				DataSource="Attachments">
+	  <!-- ATTACHMENTS HEADER -->
+		  <DataHeaderBand Name="AttachmentsHeader"
+				 Width="718.2" Height="52">
+
+			  <TextObject Name="AttachmentsHeading"
+						  Left="0" Top="0"
+						  Width="718.2" Height="26"
+						  Text="5. ATTACHMENTS"
+						  Fill.Color="Gainsboro"
+						  Font="Arial, 10pt, style=Bold"
+						  VertAlign="Center"/>
+
+			  <TextObject Name="AttachmentColName"
+						  Left="0" Top="29"
+						  Width="270" Height="20"
+						  Text="File Name"
+						  Font="Arial, 8pt, style=Bold"/>
+
+			  <TextObject Name="AttachmentColType"
+						  Left="280" Top="29"
+						  Width="190" Height="20"
+						  Text="Content Type"
+						  Font="Arial, 8pt, style=Bold"/>
+
+			  <TextObject Name="AttachmentColDate"
+						  Left="480" Top="29"
+						  Width="238" Height="20"
+						  Text="Uploaded On"
+						  Font="Arial, 8pt, style=Bold"/>
+		  </DataHeaderBand>
+
+
+		  <TextObject Name="AttachmentName"
+					  Left="0" Top="3"
+					  Width="270" Height="25"
+					  Text="[Attachments.DocumentName]"
+					  Font="Arial, 8pt"
+				  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
+
+		  <TextObject Name="AttachmentType"
+					  Left="280" Top="3"
+					  Width="190" Height="25"
+					  Text="[Attachments.DocumentType]"
+					  Font="Arial, 8pt"
+				  CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
+
+		  <TextObject Name="AttachmentDate"
+					  Left="480" Top="3"
+					  Width="238" Height="25"
+					  Text="[Attachments.UploadedOn]"
+					  Font="Arial, 8pt"
+				 CanGrow="true"
+CanShrink="true"
+WordWrap="true"/>
+	  </DataBand>
+
+
+	  <PageFooterBand Name="PageFooter1" Top="760" Width="718.2" Height="20">
+      <TextObject Name="FooterText" Left="0" Top="0"
+                  Width="718.2" Height="18"
+                  Text="CONVENE - Confidential"
+                  HorzAlign="Center"
+                  Font="Arial, 8pt"/>
+		  <TextObject Name="PageNumber"
+					  Left="580" Top="0"
+					  Width="138" Height="18"
+					  Text="[PageNofM]"
+					  HorzAlign="Right"
+					  Font="Arial, 8pt"/>
+    </PageFooterBand>
+
+  </ReportPage>
+</Report>

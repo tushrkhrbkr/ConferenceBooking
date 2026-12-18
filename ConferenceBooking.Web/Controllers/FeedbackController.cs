@@ -457,6 +457,8 @@ namespace ConferenceBooking.Web.Controllers
                         JsonConvert.SerializeObject(historyResponse.Result))
                     ?? new FeedbackSubmissionHistoryDto();
 
+                history.AuditHistory = new List<FeedbackAuditHistoryItemDto>();
+
                 // Retrieve metadata using the existing UpDownload service.
                 var documentResponse =
                     await _upDownloadService.GetFeedbackDocumentMetadata(
@@ -484,7 +486,7 @@ namespace ConferenceBooking.Web.Controllers
                     _environment.ContentRootPath,
                     "Reports",
                     "Feedback",
-                    "FeedbackReport.frx");
+                    "FeedbackReportUser.frx");
 
                 var pdfBytes = _reportGenerator.GeneratePdf(
                     reportData,
