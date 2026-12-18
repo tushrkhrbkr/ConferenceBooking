@@ -3,10 +3,9 @@
 @{
     ViewData["Title"] = "My Feedback";
 }
+<div class="container-fluid pt-2">
 
-<div class="container-fluid">
-
-    <div class="row">
+    <div class="row mb-2">
         <div class="col-12">
             <div class="page-title-box d-flex justify-content-between align-items-center">
                 <h4 class="page-title">My Feedback</h4>
@@ -56,9 +55,43 @@
                     }
                     else
                     {
+                        <div class="d-flex flex-column flex-md-row
+                justify-content-between align-items-md-center
+                gap-2 mb-3">
+
+                            <div style="width: 100%; max-width: 420px;">
+                                <div class="input-group">
+                                    <span class="input-group-text">
+                                        <i class="ti ti-search"></i>
+                                    </span>
+                                    <input type="text"
+                                           id="feedbackSearch"
+                                           class="form-control"
+                                           placeholder="Search feedback..." />
+                                </div>
+                            </div>
+
+                            <div class="d-flex align-items-center gap-2">
+                                <label for="feedbackPageSize"
+                                       class="text-muted text-nowrap mb-0">
+                                    Show
+                                </label>
+
+                                <select id="feedbackPageSize"
+                                        class="form-select form-select-sm"
+                                        style="width: 90px;">
+                                    <option value="10">10</option>
+                                    <option value="20" selected>20</option>
+                                    <option value="50">50</option>
+                                    <option value="100">100</option>
+                                </select>
+
+                                <span class="text-muted">entries</span>
+                            </div>
+                        </div>
                         <div class="table-responsive">
 
-                            <table class="table table-hover table-centered">
+                            <table id="myFeedbackTable" class="table table-hover table-centered">
 
                                 <thead>
                                     <tr>
@@ -73,7 +106,7 @@
                                     </tr>
                                 </thead>
 
-                                <tbody>
+                                <tbody id="myFeedbackTableBody">
                                     @foreach (var item in Model.OrderByDescending(
                                                                     x => x.SubmittedAtUtc))
                                     {
@@ -138,6 +171,24 @@
 
                             </table>
 
+                            <div class="d-flex justify-content-between align-items-center mt-3">
+                                <div id="feedbackPageInfo" class="text-muted small"></div>
+
+                                <div class="d-flex gap-2">
+                                    <button type="button"
+                                            id="feedbackPrevious"
+                                            class="btn btn-light btn-sm">
+                                        Previous
+                                    </button>
+
+                                    <button type="button"
+                                            id="feedbackNext"
+                                            class="btn btn-primary btn-sm">
+                                        Next
+                                    </button>
+                                </div>
+                            </div>
+
                         </div>
                     }
 
@@ -147,3 +198,91 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+
+            const tableBody = document.getElementById("myFeedbackTableBody");
+            const searchInput = document.getElementById("feedbackSearch");
+            const pageSizeSelect = document.getElementById("feedbackPageSize");
+            const previousButton = document.getElementById("feedbackPrevious");
+            const nextButton = document.getElementById("feedbackNext");
+            const pageInfo = document.getElementById("feedbackPageInfo");
+
+            const allRows = Array.from(tableBody.querySelectorAll("tr"));
+
+            let currentPage = 1;
+            let filteredRows = [...allRows];
+
+            function renderTable() {
+
+                const pageSize = parseInt(pageSizeSelect.value, 10);
+                const totalRecords = filteredRows.length;
+                const totalPages = Math.ceil(totalRecords / pageSize);
+
+                if (currentPage > totalPages) {
+                    currentPage = Math.max(1, totalPages);
+                }
+
+                const startIndex = (currentPage - 1) * pageSize;
+                const endIndex = startIndex + pageSize;
+
+                allRows.forEach(row => {
+                    row.style.display = "none";
+                });
+
+                filteredRows.slice(startIndex, endIndex).forEach(row => {
+                    row.style.display = "";
+                });
+
+                pageInfo.textContent = totalRecords === 0
+                    ? "No matching records found"
+                    : `Showing ${startIndex + 1} to ${Math.min(endIndex, totalRecords)} of ${totalRecords} records`;
+
+                previousButton.disabled = currentPage <= 1;
+                nextButton.disabled = currentPage >= totalPages;
+            }
+
+            function applySearch() {
+
+                const searchText = searchInput.value
+                    .trim()
+                    .toLowerCase();
+
+                filteredRows = allRows.filter(row =>
+                    row.textContent.toLowerCase().includes(searchText)
+                );
+
+                currentPage = 1;
+                renderTable();
+            }
+
+            searchInput.addEventListener("input", applySearch);
+
+            pageSizeSelect.addEventListener("change", function () {
+                currentPage = 1;
+                renderTable();
+            });
+
+            previousButton.addEventListener("click", function () {
+                if (currentPage > 1) {
+                    currentPage--;
+                    renderTable();
+                }
+            });
+
+            nextButton.addEventListener("click", function () {
+                const pageSize = parseInt(pageSizeSelect.value, 10);
+                const totalPages = Math.ceil(filteredRows.length / pageSize);
+
+                if (currentPage < totalPages) {
+                    currentPage++;
+                    renderTable();
+                }
+            });
+
+            renderTable();
+        });
+    </script>
+}
