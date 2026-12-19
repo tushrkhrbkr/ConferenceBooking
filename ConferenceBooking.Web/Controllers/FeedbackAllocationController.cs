@@ -161,6 +161,56 @@ namespace ConferenceBooking.Web.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateEndDate(
+    long id,
+    int applicationId,
+    bool includeInactive = false,
+    DateTime? effectiveToUtc = null)
+        {
+            try
+            {
+                var request = new FeedbackMonitorAllocationUpdateDto
+                {
+                    EffectiveToUtc = effectiveToUtc
+                };
+
+                var response =
+                    await _feedbackService.UpdateMonitorAllocationAsync(
+                        id,
+                        request);
+
+                if (response?.IsSuccess == true)
+                {
+                    TempData["success"] =
+                        "Allocation end date updated successfully.";
+                }
+                else
+                {
+                    TempData["error"] =
+                        response?.Message
+                        ?? "Unable to update allocation end date.";
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Unable to update allocation end date for {AllocationId}.",
+                    id);
+
+                TempData["error"] =
+                    "Unable to update allocation end date.";
+            }
+
+            return RedirectToAction(nameof(Index), new
+            {
+                applicationId,
+                includeInactive
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> End(
             long id,
             int applicationId,

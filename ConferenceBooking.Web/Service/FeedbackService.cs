@@ -301,6 +301,19 @@ namespace ConferenceBooking.Web.Service
             });
         }
 
+        public async Task<ResponseDto?> UpdateMonitorAllocationAsync(
+    long applicationMonitorAllocationId,
+    FeedbackMonitorAllocationUpdateDto request)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.PUT,
+                Url = SD.FeedbackAPIBase +
+                      $"/api/feedback/monitor-allocations/{applicationMonitorAllocationId}",
+                Data = request
+            });
+        }
+
         public async Task<ResponseDto?> EndMonitorAllocationAsync(
             long applicationMonitorAllocationId)
         {

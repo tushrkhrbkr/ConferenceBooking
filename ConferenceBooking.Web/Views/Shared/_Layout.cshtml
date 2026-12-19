@@ -18,6 +18,17 @@
     <link href="~/assets/vendor.min.css" rel="stylesheet" type="text/css">
     <!-- App css -->
     <link href="~/assets/app.min.css" id="app-style" rel="stylesheet" type="text/css" />
+    <style>
+        .sidenav-menu > [data-simplebar] {
+            height: calc(100vh - var(--osen-logo-lg-height)) !important;
+            max-height: calc(100vh - var(--osen-logo-lg-height));
+            overflow-x: hidden;
+        }
+
+        .sidenav-menu .simplebar-content-wrapper {
+            overflow-x: hidden !important;
+        }
+    </style>
     <!-- Icons css -->
     <link href="~/assets/icons.min.css" rel="stylesheet" type="text/css" />
     <link rel="stylesheet" href="~/lib/toastr/toastr.min.css" />
@@ -61,8 +72,7 @@
                 <i class="ti ti-x align-middle">
                 </i>
             </button>
-            <div data-simplebar=""
-                 style="height: calc(100vh - 110px); overflow-x: hidden;">
+            <div data-simplebar="">
                 <!--- Sidenav Menu -->
                 <ul class="side-nav">
 

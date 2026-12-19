@@ -51,5 +51,17 @@ namespace ConferenceBooking.Services.FeedbackAPI.Controllers
 
             return StatusCode(result.StatusCode, result);
         }
+
+        [HttpPut("{applicationMonitorAllocationId:long}")]
+        public async Task<IActionResult> UpdateAllocation(
+    long applicationMonitorAllocationId,
+    [FromBody] FeedbackMonitorAllocationUpdateDto request)
+        {
+            var result = await _service.UpdateAllocationAsync(
+                applicationMonitorAllocationId,
+                request);
+
+            return StatusCode(result.StatusCode, result);
+        }
     }
 }

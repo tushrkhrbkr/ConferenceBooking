@@ -91,98 +91,121 @@
 
     @if (Model.SelectedApplicationId.HasValue)
     {
-        <!-- CREATE ALLOCATION -->
-        <div class="card">
-            <div class="card-header">
-                <h5 class="card-title mb-0">
-                    <i class="ti ti-user-plus me-1"></i>
-                    Assign Sub-admin
-                </h5>
-            </div>
 
-            <div class="card-body">
+        var selectedApplication = Model.Applications.FirstOrDefault(
+        x => x.FeedbackApplicationId == Model.SelectedApplicationId);
 
-                <form asp-action="Create" method="post">
+        var alreadyAllocatedUserIds = Model.Allocations
+        .Where(x => x.IsActive)
+        .Select(x => x.SubAdminUserId)
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-                    @Html.AntiForgeryToken()
+        var availableUsers = Model.Users
+        .Where(x => x.IsActive &&
+        !alreadyAllocatedUserIds.Contains(x.UserId))
+        .OrderBy(x => x.DisplayName)
+        .ToList();
 
-                    <input type="hidden"
-                           name="SelectedApplicationId"
-                           value="@Model.SelectedApplicationId" />
+        @if (selectedApplication?.IsActive == true)
+        {
+            <!-- CREATE ALLOCATION -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="ti ti-user-plus me-1"></i>
+                        Assign Sub-admin
+                    </h5>
+                </div>
 
-                    <input type="hidden"
-                           name="IncludeInactive"
-                           value="@Model.IncludeInactive" />
+                <div class="card-body">
 
-                    <div class="row">
+                    <form asp-action="Create" method="post">
 
-                        <div class="col-md-5 mb-3">
-                            <label class="form-label">
-                                Sub-admin <span class="text-danger">*</span>
-                            </label>
+                        @Html.AntiForgeryToken()
 
-                            <select name="NewAllocation.SubAdminUserId"
-                                    class="form-select"
-                                    required>
-                                <option value="">Select Sub-admin</option>
+                        <input type="hidden"
+                               name="SelectedApplicationId"
+                               value="@Model.SelectedApplicationId" />
 
-                                @foreach (var user in Model.Users
-                                                            .Where(x => x.IsActive)
-                                                            .OrderBy(x => x.DisplayName))
+                        <input type="hidden"
+                               name="IncludeInactive"
+                               value="@Model.IncludeInactive" />
+
+                        <div class="row">
+
+                            <div class="col-md-5 mb-3">
+                                <label class="form-label">
+                                    Sub-admin <span class="text-danger">*</span>
+                                </label>
+
+                                <select name="NewAllocation.SubAdminUserId"
+                                        class="form-select"
+                                        required>
+                                    <option value="">Select Sub-admin</option>
+
+                                    @foreach (var user in availableUsers)
+                                    {
+                                        <option value="@user.UserId">
+                                            @user.DisplayName
+                                            (@user.Username)
+                                        </option>
+                                    }
+                                </select>
+
+                                @if (!availableUsers.Any())
                                 {
-                                    <option value="@user.UserId">
-                                        @user.DisplayName
-                                        (@user.Username)
-                                    </option>
+                                    <small class="text-danger">
+                                        No unassigned active Sub-admins are available for this application.
+                                    </small>
                                 }
-                            </select>
+                            </div>
 
-                            @if (!Model.Users.Any(x => x.IsActive))
-                            {
-                                <small class="text-danger">
-                                    No active users are available.
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">
+                                    Effective From
+                                </label>
+
+                                <input type="date"
+                                       name="NewAllocation.EffectiveFromUtc"
+                                       class="form-control"
+                                       value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                            </div>
+
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">
+                                    Effective To
+                                </label>
+
+                                <input type="date"
+                                       name="NewAllocation.EffectiveToUtc"
+                                       class="form-control" />
+                                <small class="text-muted">
+                                    Leave blank for an open-ended allocation.
                                 </small>
-                            }
+                            </div>
+
+                            <div class="col-md-1 mb-3 d-flex align-items-end">
+                                <button type="submit"
+                                        class="btn btn-primary w-100"
+                                        title="Assign">
+                                    <i class="ti ti-plus"></i>
+                                </button>
+                            </div>
+
                         </div>
 
-                        <div class="col-md-3 mb-3">
-                            <label class="form-label">
-                                Effective From
-                            </label>
-
-                            <input type="date"
-                                   name="NewAllocation.EffectiveFromUtc"
-                                   class="form-control"
-                                   value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
-                        </div>
-
-                        <div class="col-md-3 mb-3">
-                            <label class="form-label">
-                                Effective To
-                            </label>
-
-                            <input type="date"
-                                   name="NewAllocation.EffectiveToUtc"
-                                   class="form-control" />
-                            <small class="text-muted">
-                                Leave blank for an open-ended allocation.
-                            </small>
-                        </div>
-
-                        <div class="col-md-1 mb-3 d-flex align-items-end">
-                            <button type="submit"
-                                    class="btn btn-primary w-100"
-                                    title="Assign">
-                                <i class="ti ti-plus"></i>
-                            </button>
-                        </div>
-
-                    </div>
-
-                </form>
+                    </form>
+                </div>
             </div>
-        </div>
-
+        }
+        else
+        {
+            <div class="alert alert-warning">
+                <i class="ti ti-alert-triangle me-1"></i>
+                This application is inactive. New Sub-admin allocations cannot be created.
+                Existing allocation records can still be viewed below.
+            </div>
+        }
         <!-- ALLOCATION LIST -->
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
@@ -223,34 +246,69 @@
                                     <tr>
                                         <td>
                                             <strong>
-                                                @(user?.DisplayName
-                                                                                    ?? allocation.SubAdminUserId)
-                                </strong>
+                                                @(user?.DisplayName ?? allocation.SubAdminUserId)
+                                            </strong>
 
-                                @if (user != null)
+                                            @if (user != null)
                                             {
                                                 <div class="text-muted small">
                                                     @user.Designation
                                                 </div>
                                             }
-                            </td>
-
-                            <td>
-                                <small>@allocation.SubAdminUserId</small>
-                            </td>
-
-                            <td>
-                                @allocation.EffectiveFromUtc.ToLocalTime().ToString("dd-MMM-yyyy")
-                            </td>
-
-                            <td>
-                                @(allocation.EffectiveToUtc.HasValue
-                                                                ? allocation.EffectiveToUtc.Value.ToLocalTime().ToString("dd-MMM-yyyy")
-                                                                : "No end date")
-                            </td>
+                                        </td>
 
                                         <td>
-                                @if (allocation.IsActive)
+                                            <small>
+                                                @(user?.Username ?? "User ID unavailable")
+                                            </small>
+                                        </td>
+
+                                        <td>
+                                            @allocation.EffectiveFromUtc.ToLocalTime().ToString("dd-MMM-yyyy")
+                                        </td>
+
+                                        <td>
+                                            @if (allocation.IsActive)
+                                            {
+                                                <form asp-action="UpdateEndDate" method="post"
+                                                      class="d-flex align-items-center gap-1">
+
+                                                    @Html.AntiForgeryToken()
+
+                                                    <input type="hidden" name="id"
+                                                           value="@allocation.ApplicationMonitorAllocationId" />
+
+                                                    <input type="hidden" name="applicationId"
+                                                           value="@Model.SelectedApplicationId" />
+
+                                                    <input type="hidden" name="includeInactive"
+                                                           value="@Model.IncludeInactive" />
+
+                                                    <input type="date"
+                                                           name="effectiveToUtc"
+                                                           class="form-control form-control-sm"
+                                                           style="min-width:140px;"
+                                                           value="@(allocation.EffectiveToUtc?.ToString("yyyy-MM-dd"))"
+                                                           min="@DateTime.UtcNow.AddDays(1).ToString("yyyy-MM-dd")" />
+
+                                                    <button type="submit"
+                                                            class="btn btn-sm btn-soft-primary"
+                                                            title="Update end date">
+                                                        <i class="ti ti-device-floppy"></i>
+                                                    </button>
+                                                </form>
+                                                <small class="text-muted">Blank means no planned end date.</small>
+                                            }
+                                            else
+                                            {
+                                                @(allocation.EffectiveToUtc.HasValue
+                                                                                ? allocation.EffectiveToUtc.Value.ToLocalTime().ToString("dd-MMM-yyyy")
+                                                                                : "No end date")
+                                                                }
+                                        </td>
+
+                                        <td>
+                                            @if (allocation.IsActive)
                                             {
                                                 <span class="badge bg-success-subtle text-success">
                                                     Active

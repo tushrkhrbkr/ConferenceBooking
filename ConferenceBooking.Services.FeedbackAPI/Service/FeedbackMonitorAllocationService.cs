@@ -559,5 +559,152 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
             return response;
         }
+
+        public async Task<ResponseDto> UpdateAllocationAsync(
+    long applicationMonitorAllocationId,
+    FeedbackMonitorAllocationUpdateDto request)
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                if (string.IsNullOrWhiteSpace(CurrentUserId))
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "Authenticated user could not be identified.";
+                    response.StatusCode = 401;
+                    return response;
+                }
+
+                if (request == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Invalid allocation update request.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var allocation =
+                    await _db.FeedbackApplicationMonitorAllocations
+                        .FirstOrDefaultAsync(x =>
+                            x.ApplicationMonitorAllocationId ==
+                            applicationMonitorAllocationId);
+
+                if (allocation == null)
+                {
+                    response.IsSuccess = false;
+                    response.Message = "Monitoring allocation not found.";
+                    response.StatusCode = 404;
+                    return response;
+                }
+
+                if (!allocation.IsActive)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "An inactive allocation cannot be updated.";
+                    response.StatusCode = 400;
+                    return response;
+                }
+
+                var now = DateTime.UtcNow;
+
+                if (request.EffectiveToUtc.HasValue)
+                {
+                    var effectiveToUtc = request.EffectiveToUtc.Value;
+
+                    if (effectiveToUtc <= allocation.EffectiveFromUtc)
+                    {
+                        response.IsSuccess = false;
+                        response.Message =
+                            "Effective To must be later than Effective From.";
+                        response.StatusCode = 400;
+                        return response;
+                    }
+
+                    if (effectiveToUtc <= now)
+                    {
+                        response.IsSuccess = false;
+                        response.Message =
+                            "Past end dates are not allowed. Use End Allocation to terminate an allocation.";
+                        response.StatusCode = 400;
+                        return response;
+                    }
+                }
+
+                // Check for overlapping allocations belonging to the
+                // same Sub-admin within the same application.
+                var overlappingAllocation =
+                    await _db.FeedbackApplicationMonitorAllocations
+                        .AnyAsync(x =>
+                            x.ApplicationMonitorAllocationId !=
+                                applicationMonitorAllocationId &&
+                            x.FeedbackApplicationId ==
+                                allocation.FeedbackApplicationId &&
+                            x.SubAdminUserId == allocation.SubAdminUserId &&
+                            x.IsActive &&
+                            (!x.EffectiveToUtc.HasValue ||
+                             x.EffectiveToUtc.Value > allocation.EffectiveFromUtc) &&
+                            (!request.EffectiveToUtc.HasValue ||
+                             x.EffectiveFromUtc < request.EffectiveToUtc.Value));
+
+                if (overlappingAllocation)
+                {
+                    response.IsSuccess = false;
+                    response.Message =
+                        "The updated allocation period overlaps another active allocation for this Sub-admin.";
+                    response.StatusCode = 409;
+                    return response;
+                }
+
+                allocation.EffectiveToUtc = request.EffectiveToUtc;
+
+                await _db.SaveChangesAsync();
+
+                response.Result = new FeedbackMonitorAllocationDto
+                {
+                    ApplicationMonitorAllocationId =
+                        allocation.ApplicationMonitorAllocationId,
+
+                    FeedbackApplicationId =
+                        allocation.FeedbackApplicationId,
+
+                    ApplicationName = await _db.FeedbackApplications
+                        .Where(x =>
+                            x.FeedbackApplicationId ==
+                            allocation.FeedbackApplicationId)
+                        .Select(x => x.ApplicationName)
+                        .FirstAsync(),
+
+                    SubAdminUserId = allocation.SubAdminUserId,
+
+                    EffectiveFromUtc = allocation.EffectiveFromUtc,
+
+                    EffectiveToUtc = allocation.EffectiveToUtc,
+
+                    IsActive = allocation.IsActive,
+
+                    CreatedAtUtc = allocation.CreatedAtUtc
+                };
+
+                response.Message =
+                    "Monitoring allocation updated successfully.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error updating Feedback monitor allocation {AllocationId}.",
+                    applicationMonitorAllocationId);
+
+                response.IsSuccess = false;
+                response.Message =
+                    "An error occurred while updating the monitor allocation.";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
     }
 }
