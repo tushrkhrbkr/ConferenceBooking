@@ -28,6 +28,7 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
             }
         }
 
+
         protected override async Task ExecuteAsync(
             CancellationToken stoppingToken)
         {
@@ -39,9 +40,14 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     nowUtc,
                     _indiaTimeZone);
 
-                var nextRunIndia = nowIndia.Date.AddDays(1)
+                var nextRunIndia = nowIndia.Date
                     .AddHours(0)
                     .AddMinutes(15);
+
+                if (nextRunIndia <= nowIndia)
+                {
+                    nextRunIndia = nextRunIndia.AddDays(1);
+                }
 
                 var nextRunUtc = TimeZoneInfo.ConvertTimeToUtc(
                     nextRunIndia,
@@ -62,38 +68,64 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     break;
                 }
 
-                if (stoppingToken.IsCancellationRequested)
-                    break;
-
-                try
+                // Retry failed executions every 15 minutes,
+                // but only until the scheduled IST date ends.
+                while (!stoppingToken.IsCancellationRequested)
                 {
-                    using var scope = _scopeFactory.CreateScope();
-
-                    var allocationService = scope.ServiceProvider
-                        .GetRequiredService<IFeedbackMonitorAllocationService>();
-
-                    var result =
-                        await allocationService.ExpireDueAllocationsAsync();
-
-                    if (!result.IsSuccess)
+                    try
                     {
+                        using var scope = _scopeFactory.CreateScope();
+
+                        var allocationService = scope.ServiceProvider
+                            .GetRequiredService<IFeedbackMonitorAllocationService>();
+
+                        var result =
+                            await allocationService.ExpireDueAllocationsAsync();
+
+                        if (result.IsSuccess)
+                        {
+                            _logger.LogInformation(
+                                "Feedback allocation expiry completed successfully.");
+
+                            break;
+                        }
+
                         _logger.LogError(
-                            "Feedback allocation expiry failed: {Message}",
+                            "Feedback allocation expiry failed: {Message}. Retrying in 15 minutes.",
                             result.Message);
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        _logger.LogInformation(
-                            "Feedback allocation expiry completed successfully.");
+                        _logger.LogError(
+                            ex,
+                            "Feedback allocation expiry encountered an error. Retrying in 15 minutes.");
                     }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(
-                        ex,
-                        "Feedback allocation expiry worker encountered an error.");
+
+                    try
+                    {
+                        await Task.Delay(
+                            TimeSpan.FromMinutes(15),
+                            stoppingToken);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break;
+                    }
+
+                    var currentIndiaTime = TimeZoneInfo.ConvertTimeFromUtc(
+                        DateTime.UtcNow,
+                        _indiaTimeZone);
+
+                    if (currentIndiaTime.Date != nextRunIndia.Date)
+                    {
+                        _logger.LogWarning(
+                            "Feedback allocation expiry retries stopped because the scheduled day has ended.");
+
+                        break;
+                    }
                 }
             }
         }
+
     }
 }
