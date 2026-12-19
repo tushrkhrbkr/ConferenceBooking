@@ -706,5 +706,131 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
 
             return response;
         }
+
+        public async Task<ResponseDto> ExpireDueAllocationsAsync()
+        {
+            var response = new ResponseDto();
+
+            try
+            {
+                var now = DateTime.UtcNow;
+
+                // Find users whose active allocations have all expired.
+                var dueUserIds = await _db.FeedbackApplicationMonitorAllocations
+                    .Where(x =>
+                        x.IsActive &&
+                        x.EffectiveToUtc.HasValue &&
+                        x.EffectiveToUtc.Value <= now)
+                    .Select(x => x.SubAdminUserId)
+                    .Distinct()
+                    .ToListAsync();
+
+                int expiredCount = 0;
+                int failedCount = 0;
+
+                foreach (var userId in dueUserIds)
+                {
+                    var dueAllocations = await _db
+                        .FeedbackApplicationMonitorAllocations
+                        .Where(x =>
+                            x.SubAdminUserId == userId &&
+                            x.IsActive &&
+                            x.EffectiveToUtc.HasValue &&
+                            x.EffectiveToUtc.Value <= now)
+                        .ToListAsync();
+
+                    if (!dueAllocations.Any())
+                        continue;
+
+                    var remainingAllocations = await _db
+                        .FeedbackApplicationMonitorAllocations
+                        .AnyAsync(x =>
+                            x.SubAdminUserId == userId &&
+                            x.IsActive &&
+                            (!x.EffectiveToUtc.HasValue ||
+                             x.EffectiveToUtc.Value > now));
+
+                    // If another valid allocation exists, retain SubAdminF.
+                    if (remainingAllocations)
+                    {
+                        foreach (var allocation in dueAllocations)
+                            allocation.IsActive = false;
+
+                        await _db.SaveChangesAsync();
+
+                        expiredCount += dueAllocations.Count;
+                        continue;
+                    }
+
+                    // Last allocation: revoke the role before deactivating records.
+                    var userProfile = await _db.UserProfiles
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(x => x.UserId == userId);
+
+                    if (userProfile == null ||
+                        string.IsNullOrWhiteSpace(userProfile.Username))
+                    {
+                        failedCount++;
+                        _logger.LogError(
+                            "Could not expire allocations for user {UserId}: user profile not found.",
+                            userId);
+                        continue;
+                    }
+
+                    bool roleRevoked;
+
+                    try
+                    {
+                        roleRevoked = await UpdateAuthApiRoleAsync(
+                            userProfile.Username,
+                            "SubAdminF",
+                            false);
+                    }
+                    catch (Exception ex)
+                    {
+                        failedCount++;
+                        _logger.LogError(
+                            ex,
+                            "Role revocation failed for expired SubAdmin {UserId}.",
+                            userId);
+                        continue;
+                    }
+
+                    if (!roleRevoked)
+                    {
+                        failedCount++;
+                        continue;
+                    }
+
+                    foreach (var allocation in dueAllocations)
+                        allocation.IsActive = false;
+
+                    await _db.SaveChangesAsync();
+
+                    expiredCount += dueAllocations.Count;
+                }
+
+                response.Result = new
+                {
+                    ExpiredAllocations = expiredCount,
+                    FailedUsers = failedCount
+                };
+
+                response.Message =
+                    "Allocation expiry processing completed.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Error processing expired Feedback monitor allocations.");
+
+                response.IsSuccess = false;
+                response.Message =
+                    "An error occurred while processing expired allocations.";
+                response.StatusCode = 500;
+            }
+
+            return response;
+        }
     }
 }

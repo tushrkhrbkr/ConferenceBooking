@@ -18,5 +18,8 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service.IService
         Task<ResponseDto> UpdateAllocationAsync(
     long applicationMonitorAllocationId,
     FeedbackMonitorAllocationUpdateDto request);
+
+        Task<ResponseDto> ExpireDueAllocationsAsync();
+
     }
 }

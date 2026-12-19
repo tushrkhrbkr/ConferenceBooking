@@ -28,6 +28,7 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<IFeedbackConfigurationService, FeedbackConfigurationService>();
 builder.Services.AddScoped<IFeedbackMonitorAllocationService, FeedbackMonitorAllocationService>();
 builder.Services.AddScoped<IFeedbackAPIService, FeedbackAPIService>();
+builder.Services.AddHostedService<FeedbackAllocationExpiryWorker>();
 
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
