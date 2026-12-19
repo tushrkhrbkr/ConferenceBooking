@@ -762,7 +762,9 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                         continue;
                     }
 
-                    // Last allocation: revoke the role before deactivating records.
+                    // Last allocation: deactivate records first.
+                    // If AuthAPI role revocation fails, restore the records
+                    // so the worker can retry during its next execution.
                     var userProfile = await _db.UserProfiles
                         .AsNoTracking()
                         .FirstOrDefaultAsync(x => x.UserId == userId);
@@ -771,11 +773,19 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                         string.IsNullOrWhiteSpace(userProfile.Username))
                     {
                         failedCount++;
+
                         _logger.LogError(
                             "Could not expire allocations for user {UserId}: user profile not found.",
                             userId);
+
                         continue;
                     }
+
+                    // Save the expired allocation records first.
+                    foreach (var allocation in dueAllocations)
+                        allocation.IsActive = false;
+
+                    await _db.SaveChangesAsync();
 
                     bool roleRevoked;
 
@@ -788,24 +798,32 @@ namespace ConferenceBooking.Services.FeedbackAPI.Service
                     }
                     catch (Exception ex)
                     {
+                        // Restore records so the next worker execution can retry.
+                        foreach (var allocation in dueAllocations)
+                            allocation.IsActive = true;
+
+                        await _db.SaveChangesAsync();
+
                         failedCount++;
+
                         _logger.LogError(
                             ex,
                             "Role revocation failed for expired SubAdmin {UserId}.",
                             userId);
+
                         continue;
                     }
 
                     if (!roleRevoked)
                     {
+                        foreach (var allocation in dueAllocations)
+                            allocation.IsActive = true;
+
+                        await _db.SaveChangesAsync();
+
                         failedCount++;
                         continue;
                     }
-
-                    foreach (var allocation in dueAllocations)
-                        allocation.IsActive = false;
-
-                    await _db.SaveChangesAsync();
 
                     expiredCount += dueAllocations.Count;
                 }
