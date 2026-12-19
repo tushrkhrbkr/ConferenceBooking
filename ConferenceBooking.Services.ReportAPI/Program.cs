@@ -5,6 +5,8 @@ using Microsoft.OpenApi.Models;
 using ConferenceBooking.Services.ReportAPI;
 using ConferenceBooking.Services.ReportAPI.Data;
 using ConferenceBooking.Services.ReportAPI.Extensions;
+using ConferenceBooking.Services.ReportAPI.Service;
+using ConferenceBooking.Services.ReportAPI.Service.IService;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +20,7 @@ IMapper mapper = MappingConfig.RegisterMaps().CreateMapper();
 builder.Services.AddSingleton(mapper);
 builder.Services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
 builder.Services.AddHttpClient();
+builder.Services.AddScoped<IReportAPIService, ReportAPIService>();
 
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
