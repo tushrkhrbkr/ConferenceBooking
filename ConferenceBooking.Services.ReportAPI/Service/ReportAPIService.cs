@@ -209,6 +209,14 @@ namespace ConferenceBooking.Services.ReportAPI.Service
         {
             var response = new ResponseDto();
 
+            if (request.DueDateOffsetDays < 0)
+            {
+                response.IsSuccess = false;
+                response.Message = "Due date offset cannot be negative.";
+                response.StatusCode = 400;
+                return response;
+            }
+
             try
             {
                 using var connection = CreateConnection();
@@ -220,6 +228,7 @@ namespace ConferenceBooking.Services.ReportAPI.Service
                         ReportId = reportId,
                         request.FrequencyType,
                         request.PeriodMode,
+                        request.DueDateOffsetDays,
                         request.ScheduleConfigJson,
                         request.EffectiveFromUtc,
                         request.EffectiveToUtc,
@@ -251,6 +260,14 @@ namespace ConferenceBooking.Services.ReportAPI.Service
         {
             var response = new ResponseDto();
 
+            if (request.DueDateOffsetDays < 0)
+            {
+                response.IsSuccess = false;
+                response.Message = "Due date offset cannot be negative.";
+                response.StatusCode = 400;
+                return response;
+            }
+
             try
             {
                 using var connection = CreateConnection();
@@ -262,10 +279,11 @@ namespace ConferenceBooking.Services.ReportAPI.Service
                         FrequencyRuleId = frequencyRuleId,
                         request.FrequencyType,
                         request.PeriodMode,
+                        request.DueDateOffsetDays,
                         request.ScheduleConfigJson,
                         request.EffectiveFromUtc,
                         request.EffectiveToUtc,
-                        UpdatedByUserId = (string?)null,
+                        //UpdatedByUserId = (string?)null,
                         RowVersion = rowVersion
                     },
                     commandType: CommandType.StoredProcedure);
@@ -303,7 +321,7 @@ namespace ConferenceBooking.Services.ReportAPI.Service
                     {
                         FrequencyRuleId = frequencyRuleId,
                         IsActive = isActive,
-                        UpdatedByUserId = (string?)null,
+                        //UpdatedByUserId = (string?)null,
                         RowVersion = rowVersion
                     },
                     commandType: CommandType.StoredProcedure);
