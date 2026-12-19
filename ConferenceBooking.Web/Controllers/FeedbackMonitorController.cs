@@ -731,6 +731,53 @@ namespace ConferenceBooking.Web.Controllers
             }
         }
 
+        [HttpGet]
+        public async Task<IActionResult> ApplicationStatistics()
+        {
+            try
+            {
+                var response =
+                    await _feedbackService.GetApplicationStatisticsAsync();
+
+                if (response?.IsSuccess != true)
+                {
+                    TempData["error"] =
+                        response?.Message ??
+                        "Unable to retrieve application-wise statistics.";
+
+                    return View(
+                        new FeedbackApplicationStatisticsVm());
+                }
+
+                var statistics =
+                    response.Result == null
+                        ? new List<FeedbackApplicationStatisticsDto>()
+                        : JsonConvert.DeserializeObject<
+                            List<FeedbackApplicationStatisticsDto>>(
+                            JsonConvert.SerializeObject(response.Result))
+                          ?? new List<FeedbackApplicationStatisticsDto>();
+
+                var model = new FeedbackApplicationStatisticsVm
+                {
+                    Statistics = statistics
+                };
+
+                return View(model);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Unable to load Feedback application-wise statistics.");
+
+                TempData["error"] =
+                    "An error occurred while retrieving application-wise statistics.";
+
+                return View(
+                    new FeedbackApplicationStatisticsVm());
+            }
+        }
+
 
     }
 }

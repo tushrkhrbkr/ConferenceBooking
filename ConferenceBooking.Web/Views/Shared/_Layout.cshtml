@@ -147,8 +147,8 @@
 
                         <li class="side-nav-item">
                             <a class="side-nav-link"
-                               asp-controller="FeedbackConfiguration"
-                               asp-action="Index">
+                            asp-controller="FeedbackConfiguration"
+                            asp-action="Index">
                                 <span class="menu-icon">
                                     <i class="ti ti-settings"></i>
                                 </span>
@@ -171,6 +171,7 @@
                             </a>
                         </li>
                     }
+
                     <li class="side-nav-title">
                         Utilities
                     </li>
@@ -238,6 +239,24 @@
                                         </span>
                                     </a>
                                 </li>
+                                
+                                @if (User.IsInRole("AdminF") || User.IsInRole("SubAdminF"))
+                                {
+                                    <li class="side-nav-item">
+                                        <a class="side-nav-link"
+                                           asp-controller="FeedbackMonitor"
+                                           asp-action="ApplicationStatistics">
+
+                                            <span class="menu-icon">
+                                                <i class="ti ti-chart-bar"></i>
+                                            </span>
+
+                                            <span class="menu-text">
+                                                Application Statistics
+                                            </span>
+                                        </a>
+                                    </li>
+                                }
                             </ul>
                         </div>
                     </li>

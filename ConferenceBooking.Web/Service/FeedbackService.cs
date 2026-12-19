@@ -151,6 +151,17 @@ namespace ConferenceBooking.Web.Service
             });
         }
 
+
+        public async Task<ResponseDto?> GetApplicationStatisticsAsync()
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.GET,
+                Url = SD.FeedbackAPIBase +
+                      "/api/feedback/monitor/application-statistics"
+            });
+        }
+
         public async Task<ResponseDto?> UpdateSubmissionWorkflowAsync(
             long id,
             FeedbackSubmissionWorkflowUpdateDto request)

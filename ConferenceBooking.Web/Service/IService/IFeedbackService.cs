@@ -89,5 +89,8 @@ namespace ConferenceBooking.Web.Service.IService
         Task<ResponseDto?> UpdateMonitorAllocationAsync(
     long applicationMonitorAllocationId,
     FeedbackMonitorAllocationUpdateDto request);
+
+        Task<ResponseDto?> GetApplicationStatisticsAsync();
+
     }
 }
