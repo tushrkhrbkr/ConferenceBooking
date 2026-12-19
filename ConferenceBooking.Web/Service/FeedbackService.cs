@@ -185,6 +185,7 @@ namespace ConferenceBooking.Web.Service
                 Url = SD.FeedbackAPIBase +
                       $"/api/feedback/submissions/{feedbackSubmissionId}/documents/{documentId}"
             });
+        }
 
             public async Task<ResponseDto?> CreateApplicationAsync(
     FeedbackApplicationUpsertDto request)
@@ -262,6 +263,5 @@ namespace ConferenceBooking.Web.Service
                 Data = new { IsActive = isActive }
             });
         }
-    }
     }
 }
