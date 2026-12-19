@@ -72,5 +72,19 @@ namespace ConferenceBooking.Web.Service.IService
         Task<ResponseDto?> SetModuleStatusAsync(
             int id,
             bool isActive);
+
+        Task<ResponseDto?> GetActiveFeedbackUsersAsync();
+
+        Task<ResponseDto?> GetMonitorAllocationsAsync(
+            int feedbackApplicationId,
+            bool includeInactive = false);
+
+        Task<ResponseDto?> CreateMonitorAllocationAsync(
+            int feedbackApplicationId,
+            FeedbackMonitorAllocationCreateDto request);
+
+        Task<ResponseDto?> EndMonitorAllocationAsync(
+            long applicationMonitorAllocationId);
+
     }
 }

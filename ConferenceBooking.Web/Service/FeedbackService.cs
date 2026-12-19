@@ -263,5 +263,54 @@ namespace ConferenceBooking.Web.Service
                 Data = new { IsActive = isActive }
             });
         }
+
+
+        public async Task<ResponseDto?> GetActiveFeedbackUsersAsync()
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.GET,
+                Url = SD.FeedbackAPIBase +
+                      "/api/feedback/users"
+            });
+        }
+
+        public async Task<ResponseDto?> GetMonitorAllocationsAsync(
+            int feedbackApplicationId,
+            bool includeInactive = false)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.GET,
+                Url = SD.FeedbackAPIBase +
+                      $"/api/feedback/monitor-allocations/application/{feedbackApplicationId}" +
+                      (includeInactive ? "?includeInactive=true" : "")
+            });
+        }
+
+        public async Task<ResponseDto?> CreateMonitorAllocationAsync(
+            int feedbackApplicationId,
+            FeedbackMonitorAllocationCreateDto request)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.POST,
+                Url = SD.FeedbackAPIBase +
+                      $"/api/feedback/monitor-allocations/application/{feedbackApplicationId}",
+                Data = request
+            });
+        }
+
+        public async Task<ResponseDto?> EndMonitorAllocationAsync(
+            long applicationMonitorAllocationId)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.PUT,
+                Url = SD.FeedbackAPIBase +
+                      $"/api/feedback/monitor-allocations/{applicationMonitorAllocationId}/end"
+            });
+        }
+
     }
 }
