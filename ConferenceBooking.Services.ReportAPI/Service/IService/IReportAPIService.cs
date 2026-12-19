@@ -21,5 +21,23 @@ namespace ConferenceBooking.Services.ReportAPI.Service.IService
         Task<ResponseDto> GetReportByIdAsync(int reportId);
 
         Task<ResponseDto> GetAllReportsAsync(bool activeOnly);
+
+        Task<ResponseDto> CreateFrequencyRuleAsync(int reportId, ReportFrequencyRuleRequestDto request);
+
+        Task<ResponseDto> UpdateFrequencyRuleAsync(
+            long frequencyRuleId,
+            ReportFrequencyRuleRequestDto request,
+            byte[] rowVersion);
+
+        Task<ResponseDto> SetFrequencyRuleStatusAsync(
+            long frequencyRuleId,
+            bool isActive,
+            byte[] rowVersion);
+
+        Task<ResponseDto> GetFrequencyRuleByIdAsync(long frequencyRuleId);
+
+        Task<ResponseDto> GetFrequencyRulesByReportAsync(
+            int reportId,
+            bool activeOnly);
     }
 }

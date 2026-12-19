@@ -100,5 +100,89 @@ namespace ConferenceBooking.Services.ReportAPI.Controllers
             var result = await _service.GetAllReportsAsync(activeOnly);
             return StatusCode(result.StatusCode, result);
         }
+
+        [HttpPost("configuration/{reportId:int}/frequency-rules")]
+        [Authorize(Roles = "AdminR")]
+        public async Task<IActionResult> CreateFrequencyRule(
+    int reportId,
+    [FromBody] ReportFrequencyRuleRequestDto request)
+        {
+            var result = await _service.CreateFrequencyRuleAsync(reportId, request);
+            return StatusCode(result.StatusCode, result);
+        }
+
+        [HttpPut("frequency-rules/{frequencyRuleId:long}")]
+        [Authorize(Roles = "AdminR")]
+        public async Task<IActionResult> UpdateFrequencyRule(
+            long frequencyRuleId,
+            [FromBody] ReportFrequencyRuleRequestDto request,
+            [FromQuery] string rowVersion)
+        {
+            byte[] version;
+
+            try
+            {
+                version = Convert.FromBase64String(rowVersion);
+            }
+            catch
+            {
+                return BadRequest("Invalid RowVersion.");
+            }
+
+            if (version.Length != 8)
+                return BadRequest("RowVersion must contain 8 bytes.");
+
+            var result = await _service.UpdateFrequencyRuleAsync(
+                frequencyRuleId, request, version);
+
+            return StatusCode(result.StatusCode, result);
+        }
+
+        [HttpPut("frequency-rules/{frequencyRuleId:long}/status")]
+        [Authorize(Roles = "AdminR")]
+        public async Task<IActionResult> SetFrequencyRuleStatus(
+            long frequencyRuleId,
+            [FromQuery] bool isActive,
+            [FromQuery] string rowVersion)
+        {
+            byte[] version;
+
+            try
+            {
+                version = Convert.FromBase64String(rowVersion);
+            }
+            catch
+            {
+                return BadRequest("Invalid RowVersion.");
+            }
+
+            if (version.Length != 8)
+                return BadRequest("RowVersion must contain 8 bytes.");
+
+            var result = await _service.SetFrequencyRuleStatusAsync(
+                frequencyRuleId, isActive, version);
+
+            return StatusCode(result.StatusCode, result);
+        }
+
+        [HttpGet("frequency-rules/{frequencyRuleId:long}")]
+        [Authorize(Roles = "AdminR,SubAdminR")]
+        public async Task<IActionResult> GetFrequencyRuleById(long frequencyRuleId)
+        {
+            var result = await _service.GetFrequencyRuleByIdAsync(frequencyRuleId);
+            return StatusCode(result.StatusCode, result);
+        }
+
+        [HttpGet("configuration/{reportId:int}/frequency-rules")]
+        [Authorize(Roles = "AdminR,SubAdminR")]
+        public async Task<IActionResult> GetFrequencyRulesByReport(
+            int reportId,
+            [FromQuery] bool activeOnly = false)
+        {
+            var result = await _service.GetFrequencyRulesByReportAsync(
+                reportId, activeOnly);
+
+            return StatusCode(result.StatusCode, result);
+        }
     }
 }
