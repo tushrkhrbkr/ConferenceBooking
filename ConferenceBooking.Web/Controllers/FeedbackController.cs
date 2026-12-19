@@ -142,6 +142,35 @@ namespace ConferenceBooking.Web.Controllers
                     "Description is required and must not exceed 5000 characters.");
             }
 
+            var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                                        {
+                                            ".pdf",
+                                            ".doc",
+                                            ".docx",
+                                            ".xls",
+                                            ".xlsx",
+                                            ".jpg",
+                                            ".jpeg",
+                                            ".png"
+                                };
+
+            var uploadedFiles = request.Attachments?
+                .Where(x => x != null && x.Length > 0)
+                .ToList() ?? new List<IFormFile>();
+
+            foreach (var file in uploadedFiles)
+            {
+                var extension = Path.GetExtension(file.FileName);
+
+                if (string.IsNullOrWhiteSpace(extension) ||
+                    !allowedExtensions.Contains(extension))
+                {
+                    ModelState.AddModelError(
+                        nameof(request.Attachments),
+                        $"File type not allowed: {Path.GetFileName(file.FileName)}");
+                }
+            }
+
             if (!ModelState.IsValid)
             {
                 await LoadApplicationsAsync();

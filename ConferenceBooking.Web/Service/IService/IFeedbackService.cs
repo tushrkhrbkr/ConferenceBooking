@@ -49,5 +49,28 @@ namespace ConferenceBooking.Web.Service.IService
         Task<ResponseDto?> DownloadSubmissionDocumentAsync(
             long feedbackSubmissionId,
             Guid documentId);
+
+        Task<ResponseDto?> CreateApplicationAsync(
+    FeedbackApplicationUpsertDto request);
+
+        Task<ResponseDto?> UpdateApplicationAsync(
+            int id,
+            FeedbackApplicationUpsertDto request);
+
+        Task<ResponseDto?> SetApplicationStatusAsync(
+            int id,
+            bool isActive);
+
+        Task<ResponseDto?> CreateModuleAsync(
+            int applicationId,
+            FeedbackModuleUpsertDto request);
+
+        Task<ResponseDto?> UpdateModuleAsync(
+            int id,
+            FeedbackModuleUpsertDto request);
+
+        Task<ResponseDto?> SetModuleStatusAsync(
+            int id,
+            bool isActive);
     }
 }

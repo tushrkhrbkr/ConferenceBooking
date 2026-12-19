@@ -1,0 +1,486 @@
+﻿@model ConferenceBooking.Web.Models.Feedback.FeedbackConfigurationVm
+
+@{
+    ViewData["Title"] = "Feedback Configuration";
+}
+
+<div class="container-fluid pt-3">
+
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="page-title-box d-flex justify-content-between align-items-center">
+                <div>
+                    <h4 class="page-title mb-1">Feedback Configuration</h4>
+                    <p class="text-muted mb-0">
+                        Manage feedback applications and their modules.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (TempData["success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row">
+
+        <!-- APPLICATION MANAGEMENT -->
+        <div class="col-12">
+            <div class="card">
+
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">
+                        <i class="ti ti-apps me-1"></i>
+                        Applications
+                    </h5>
+
+                    <button type="button"
+                            class="btn btn-primary btn-sm"
+                            onclick="resetApplicationForm()">
+                        <i class="ti ti-plus me-1"></i>
+                        Add Application
+                    </button>
+                </div>
+
+                <div class="card-body">
+
+                    <form asp-action="SaveApplication"
+                          method="post"
+                          id="applicationForm"
+                          class="border rounded p-3 mb-4">
+
+                        @Html.AntiForgeryToken()
+
+                        <input type="hidden"
+                               name="EditApplicationId"
+                               id="EditApplicationId" />
+
+                        <input type="hidden"
+                               name="SelectedApplicationId"
+                               value="@Model.SelectedApplicationId" />
+
+                        <div class="d-flex justify-content-between mb-3">
+                            <h6 id="applicationFormTitle" class="mb-0">
+                                Add New Application
+                            </h6>
+
+                            <button type="button"
+                                    class="btn btn-light btn-sm"
+                                    onclick="resetApplicationForm()">
+                                Clear
+                            </button>
+                        </div>
+
+                        <div class="row">
+
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">Application Code</label>
+                                <input type="text"
+                                       class="form-control"
+                                       name="Application.ApplicationCode"
+                                       id="ApplicationCode"
+                                       maxlength="50"
+                                       required />
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Application Name</label>
+                                <input type="text"
+                                       class="form-control"
+                                       name="Application.ApplicationName"
+                                       id="ApplicationName"
+                                       maxlength="200"
+                                       required />
+                            </div>
+
+                            <div class="col-md-5 mb-3">
+                                <label class="form-label">Description</label>
+                                <input type="text"
+                                       class="form-control"
+                                       name="Application.Description"
+                                       id="ApplicationDescription"
+                                       maxlength="500" />
+                            </div>
+
+                        </div>
+
+                        <div class="text-end">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="ti ti-device-floppy me-1"></i>
+                                Save Application
+                            </button>
+                        </div>
+
+                    </form>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover table-centered">
+                            <thead>
+                                <tr>
+                                    <th>Code</th>
+                                    <th>Application Name</th>
+                                    <th>Description</th>
+                                    <th>Status</th>
+                                    <th style="width:180px;">Actions</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @if (Model.Applications.Any())
+                                {
+                                    foreach (var item in Model.Applications)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <strong>@item.ApplicationCode</strong>
+                                            </td>
+
+                                            <td>@item.ApplicationName</td>
+
+                                            <td>@item.Description</td>
+
+                                            <td>
+                                                @if (item.IsActive)
+                                                {
+                                                    <span class="badge bg-success-subtle text-success">
+                                                        Active
+                                                    </span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-danger-subtle text-danger">
+                                                        Inactive
+                                                    </span>
+                                                }
+                                            </td>
+
+                                            <td>
+                                                <div class="d-flex gap-1">
+
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-soft-primary"
+                                                            onclick="editApplication(
+                                                                        @item.FeedbackApplicationId,
+                                                                        @Html.Raw(System.Text.Json.JsonSerializer.Serialize(item.ApplicationCode)),
+                                                                        @Html.Raw(System.Text.Json.JsonSerializer.Serialize(item.ApplicationName)),
+                                                                        @Html.Raw(System.Text.Json.JsonSerializer.Serialize(item.Description ?? "")))">
+                                                        <i class="ti ti-edit"></i>
+                                                    </button>
+
+                                                    <form asp-action="SetApplicationStatus"
+                                                          method="post"
+                                                          onsubmit="return confirm('Are you sure you want to @(item.IsActive ? "deactivate" : "activate") this application?');">
+
+                                                        @Html.AntiForgeryToken()
+
+                                                        <input type="hidden"
+                                                               name="id"
+                                                               value="@item.FeedbackApplicationId" />
+
+                                                        <input type="hidden"
+                                                               name="isActive"
+                                                               value="@(!item.IsActive)" />
+
+                                                        <button type="submit"
+                                                                class="btn btn-sm @(item.IsActive ? "btn-soft-danger" : "btn-soft-success")">
+                                                            <i class="ti @(item.IsActive ? "ti-ban" : "ti-check")"></i>
+                                                        </button>
+                                                    </form>
+
+                                                    <a asp-action="Index"
+                                                       asp-route-applicationId="@item.FeedbackApplicationId"
+                                                       class="btn btn-sm btn-soft-info"
+                                                       title="Manage Modules">
+                                                        <i class="ti ti-list"></i>
+                                                    </a>
+
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted py-4">
+                                            No applications configured.
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- MODULE MANAGEMENT -->
+        <div class="col-12">
+            <div class="card">
+
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="ti ti-category me-1"></i>
+                        Module Management
+                    </h5>
+                </div>
+
+                <div class="card-body">
+
+                    <div class="mb-4">
+                        <label class="form-label">Select Application</label>
+
+                        <select class="form-select"
+                                id="moduleApplicationSelector"
+                                onchange="window.location.href='@Url.Action("Index")?applicationId=' + this.value">
+
+                            <option value="">Select Application</option>
+
+                            @foreach (var application in Model.Applications)
+                            {
+                                <option value="@application.FeedbackApplicationId"
+                                        selected="@(Model.SelectedApplicationId == application.FeedbackApplicationId)">
+                                    @application.ApplicationName
+                                    @(application.IsActive ? "" : "(Inactive)")
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    @if (Model.SelectedApplicationId.HasValue)
+                    {
+                        <form asp-action="SaveModule"
+                              method="post"
+                              id="moduleForm"
+                              class="border rounded p-3 mb-4">
+
+                            @Html.AntiForgeryToken()
+
+                            <input type="hidden"
+                                   name="SelectedApplicationId"
+                                   value="@Model.SelectedApplicationId" />
+
+                            <input type="hidden"
+                                   name="EditModuleId"
+                                   id="EditModuleId" />
+
+                            <div class="d-flex justify-content-between mb-3">
+                                <h6 id="moduleFormTitle" class="mb-0">
+                                    Add New Module
+                                </h6>
+
+                                <button type="button"
+                                        class="btn btn-light btn-sm"
+                                        onclick="resetModuleForm()">
+                                    Clear
+                                </button>
+                            </div>
+
+                            <div class="row">
+
+                                <div class="col-md-3 mb-3">
+                                    <label class="form-label">Module Code</label>
+                                    <input type="text"
+                                           class="form-control"
+                                           name="Module.ModuleCode"
+                                           id="ModuleCode"
+                                           maxlength="50"
+                                           required />
+                                </div>
+
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label">Module Name</label>
+                                    <input type="text"
+                                           class="form-control"
+                                           name="Module.ModuleName"
+                                           id="ModuleName"
+                                           maxlength="200"
+                                           required />
+                                </div>
+
+                                <div class="col-md-5 mb-3">
+                                    <label class="form-label">Description</label>
+                                    <input type="text"
+                                           class="form-control"
+                                           name="Module.Description"
+                                           id="ModuleDescription"
+                                           maxlength="500" />
+                                </div>
+
+                            </div>
+
+                            <div class="text-end">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="ti ti-device-floppy me-1"></i>
+                                    Save Module
+                                </button>
+                            </div>
+
+                        </form>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover table-centered">
+                                <thead>
+                                    <tr>
+                                        <th>Code</th>
+                                        <th>Module Name</th>
+                                        <th>Description</th>
+                                        <th>Status</th>
+                                        <th style="width:140px;">Actions</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+                                    @if (Model.Modules.Any())
+                                    {
+                                        foreach (var item in Model.Modules)
+                                        {
+                                            <tr>
+                                                <td><strong>@item.ModuleCode</strong></td>
+                                                <td>@item.ModuleName</td>
+                                                <td>@item.Description</td>
+
+                                                <td>
+                                                    @if (item.IsActive)
+                                                    {
+                                                        <span class="badge bg-success-subtle text-success">
+                                                            Active
+                                                        </span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-danger-subtle text-danger">
+                                                            Inactive
+                                                        </span>
+                                                    }
+                                                </td>
+
+                                                <td>
+                                                    <div class="d-flex gap-1">
+
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-soft-primary"
+                                                                onclick="editModule(
+                                                                                @item.FeedbackModuleId,
+                                                                                @Html.Raw(System.Text.Json.JsonSerializer.Serialize(item.ModuleCode)),
+                                                                                @Html.Raw(System.Text.Json.JsonSerializer.Serialize(item.ModuleName)),
+                                                                                @Html.Raw(System.Text.Json.JsonSerializer.Serialize(item.Description ?? "")))">
+                                                            <i class="ti ti-edit"></i>
+                                                        </button>
+
+                                                        <form asp-action="SetModuleStatus"
+                                                              method="post"
+                                                              onsubmit="return confirm('Are you sure you want to @(item.IsActive ? "deactivate" : "activate") this module?');">
+
+                                                            @Html.AntiForgeryToken()
+
+                                                            <input type="hidden"
+                                                                   name="id"
+                                                                   value="@item.FeedbackModuleId" />
+
+                                                            <input type="hidden"
+                                                                   name="applicationId"
+                                                                   value="@Model.SelectedApplicationId" />
+
+                                                            <input type="hidden"
+                                                                   name="isActive"
+                                                                   value="@(!item.IsActive)" />
+
+                                                            <button type="submit"
+                                                                    class="btn btn-sm @(item.IsActive ? "btn-soft-danger" : "btn-soft-success")">
+                                                                <i class="ti @(item.IsActive ? "ti-ban" : "ti-check")"></i>
+                                                            </button>
+                                                        </form>
+
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <tr>
+                                            <td colspan="5" class="text-center text-muted py-4">
+                                                No modules configured for this application.
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center text-muted py-5">
+                            <i class="ti ti-apps fs-1"></i>
+                            <h5 class="mt-2">Select an Application</h5>
+                            <p class="mb-0">
+                                Select an application above to manage its modules.
+                            </p>
+                        </div>
+                    }
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function resetApplicationForm() {
+            document.getElementById("applicationForm").reset();
+            document.getElementById("EditApplicationId").value = "";
+            document.getElementById("applicationFormTitle").textContent =
+                "Add New Application";
+        }
+
+        function editApplication(id, code, name, description) {
+            document.getElementById("EditApplicationId").value = id;
+            document.getElementById("ApplicationCode").value = code;
+            document.getElementById("ApplicationName").value = name;
+            document.getElementById("ApplicationDescription").value = description;
+
+            document.getElementById("applicationFormTitle").textContent =
+                "Edit Application";
+
+            document.getElementById("applicationForm")
+                .scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+
+        function resetModuleForm() {
+            document.getElementById("moduleForm").reset();
+            document.getElementById("EditModuleId").value = "";
+            document.getElementById("moduleFormTitle").textContent =
+                "Add New Module";
+        }
+
+        function editModule(id, code, name, description) {
+            document.getElementById("EditModuleId").value = id;
+            document.getElementById("ModuleCode").value = code;
+            document.getElementById("ModuleName").value = name;
+            document.getElementById("ModuleDescription").value = description;
+
+            document.getElementById("moduleFormTitle").textContent =
+                "Edit Module";
+
+            document.getElementById("moduleForm")
+                .scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+    </script>
+}

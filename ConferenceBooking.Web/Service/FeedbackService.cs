@@ -185,6 +185,83 @@ namespace ConferenceBooking.Web.Service
                 Url = SD.FeedbackAPIBase +
                       $"/api/feedback/submissions/{feedbackSubmissionId}/documents/{documentId}"
             });
+
+            public async Task<ResponseDto?> CreateApplicationAsync(
+    FeedbackApplicationUpsertDto request)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.POST,
+                Url = SD.FeedbackAPIBase +
+                      "/api/feedback/configuration/applications",
+                Data = request
+            });
         }
+
+        public async Task<ResponseDto?> UpdateApplicationAsync(
+            int id,
+            FeedbackApplicationUpsertDto request)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.PUT,
+                Url = SD.FeedbackAPIBase +
+                      $"/api/feedback/configuration/applications/{id}",
+                Data = request
+            });
+        }
+
+        public async Task<ResponseDto?> SetApplicationStatusAsync(
+            int id,
+            bool isActive)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.PUT,
+                Url = SD.FeedbackAPIBase +
+                      $"/api/feedback/configuration/applications/{id}/status",
+                Data = new { IsActive = isActive }
+            });
+        }
+
+        public async Task<ResponseDto?> CreateModuleAsync(
+            int applicationId,
+            FeedbackModuleUpsertDto request)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.POST,
+                Url = SD.FeedbackAPIBase +
+                      $"/api/feedback/configuration/applications/{applicationId}/modules",
+                Data = request
+            });
+        }
+
+        public async Task<ResponseDto?> UpdateModuleAsync(
+            int id,
+            FeedbackModuleUpsertDto request)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.PUT,
+                Url = SD.FeedbackAPIBase +
+                      $"/api/feedback/configuration/modules/{id}",
+                Data = request
+            });
+        }
+
+        public async Task<ResponseDto?> SetModuleStatusAsync(
+            int id,
+            bool isActive)
+        {
+            return await _baseService.SendAsync(new RequestDto
+            {
+                ApiType = SD.ApiType.PUT,
+                Url = SD.FeedbackAPIBase +
+                      $"/api/feedback/configuration/modules/{id}/status",
+                Data = new { IsActive = isActive }
+            });
+        }
+    }
     }
 }
