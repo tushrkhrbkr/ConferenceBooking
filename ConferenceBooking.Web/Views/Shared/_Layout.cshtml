@@ -61,7 +61,8 @@
                 <i class="ti ti-x align-middle">
                 </i>
             </button>
-            <div data-simplebar="">
+            <div data-simplebar=""
+                 style="height: calc(100vh - 110px); overflow-x: hidden;">
                 <!--- Sidenav Menu -->
                 <ul class="side-nav">
 
@@ -124,6 +125,38 @@
 
                                 <span class="menu-text">
                                     Email Operations
+                                </span>
+                            </a>
+                        </li>
+                    }
+                    @if (User.IsInRole("AdminF"))
+                    {
+                        <li class="side-nav-title">
+                            Feedback Administration
+                        </li>
+
+                        <li class="side-nav-item">
+                            <a class="side-nav-link"
+                               asp-controller="FeedbackConfiguration"
+                               asp-action="Index">
+                                <span class="menu-icon">
+                                    <i class="ti ti-settings"></i>
+                                </span>
+                                <span class="menu-text">
+                                    Application & Module Setup
+                                </span>
+                            </a>
+                        </li>
+
+                        <li class="side-nav-item">
+                            <a class="side-nav-link"
+                               asp-controller="FeedbackAllocation"
+                               asp-action="Index">
+                                <span class="menu-icon">
+                                    <i class="ti ti-users"></i>
+                                </span>
+                                <span class="menu-text">
+                                    Sub-admin Allocation
                                 </span>
                             </a>
                         </li>
